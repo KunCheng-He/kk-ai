@@ -64,6 +64,7 @@ h_agent_dirs() {
 |---|---|---|
 | `ALL_HARNESSES` | 支持哪些 harness | — |
 | `h_skills_dir` | 项目级 skill 目录放哪 | 没有 skill 机制 |
+| `h_global_skills_dir` | 全局（用户级）skill 目录在哪，用于识别"已全局配置" | 不识别全局安装（一律当作未配置） |
 | `h_skills_verified` | 这条路径在真机上核实过吗 | 未核实 → 不链接通用 skill |
 | `h_agent_dirs` | 项目级 agent 目录有哪些（可多个） | 没有文件式 agent |
 | `h_instructions` | 项目级指令文件叫什么 | 不写指令文件 |
@@ -72,13 +73,15 @@ h_agent_dirs() {
 
 `h_skills_verified` 是这个注册表里最值得留神的一项：**没核实过的路径不要装作能工作。** Pi 就是这种情况——目录写进去了，但技能机制没确认，所以 `false`，脚本不会往 Pi 项目里链 skill。
 
+`h_global_skills_dir` 只用于**读**：脚本据此判断某个 skill 是否已在用户级可用，已可用的不再链进项目。它不写、不删、不修复全局目录。全局目录是机器本地的，写进注册表时务必用环境变量兜底（如 `${XDG_CONFIG_HOME:-$HOME/.config}`），不要硬编码绝对路径。
+
 ## 新增一个 harness
 
 以新增 `foo` 为例：
 
 1. 建 `foo/`，放好它专属的资源（`agents/`、`cmds/`、`skills/` 按需）
 2. 在 `ALL_HARNESSES` 加 `foo`
-3. 补 `h_skills_dir` / `h_agent_dirs` / `h_instructions` 的分支；路径没核实就把 `h_skills_verified` 留成 `false`
+3. 补 `h_skills_dir` / `h_global_skills_dir` / `h_agent_dirs` / `h_instructions` 的分支；路径没核实就把 `h_skills_verified` 留成 `false`；不确定全局目录就让它返回空（不识别，不影响链接）
 4. 补 `harness_status`
 5. `./scripts/init.sh index` — 确认新 harness 出现、路径正确
 6. `./scripts/init.sh plan /tmp/demo-foo --harness foo --skill mermaid` — 确认落点

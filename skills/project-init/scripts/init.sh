@@ -45,6 +45,7 @@ usage() {
   cat <<'EOF'
 用法：
   init.sh index                       列出仓库内容（skill + 各 harness 专属资源）
+  init.sh globals [harness]           列出各 harness 全局已装的 skill（只读）
   init.sh discover <项目路径>         巡检项目现有配置（只读）
   init.sh plan  <项目路径> [选项]     打印计划，不写文件
   init.sh init  <项目路径> [选项]     执行初始化
@@ -65,9 +66,13 @@ usage() {
 
 示例：
   init.sh index
+  init.sh globals
   init.sh discover ~/Code/my-app
   init.sh plan ~/Code/my-app --harness opencode --skill research-workflow --agent 诸葛亮 --type python
   init.sh init ~/Code/my-app --harness opencode,pi --skill mermaid --agent opencode/诸葛亮
+
+说明：
+  某个 skill 已在用户级目录可用时（全局装过），plan/init 只做标注提示，不再链进项目。
 EOF
 }
 
@@ -96,6 +101,21 @@ h_skills_dir() {
     *)        echo "" ;;
   esac
 }
+
+# 全局（用户级）skill 目录；空 = 该 harness 没有全局 skill 机制，或路径未核实。
+# 只用来「识别」全局已装的 skill，本脚本不改动这些目录。
+# DSH 另有第二全局根 <agentsHome>/skills（默认 ~/.agents/skills，rank 500），
+# 由 $DSH_AGENTS_HOME 覆盖；它排在 ~/.dsh/skills 之后，同名时以 ~/.dsh/skills 为准（global_skill_state 先命中先返回）。
+h_global_skills_dir() {
+  case "$1" in
+    opencode) echo "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills" ;;
+    dsh)      echo "${DSH_HOME:-$HOME/.dsh}/skills" ;;
+    *)        echo "" ;;
+  esac
+}
+
+# DSH 的第二全局根（agent-skills 便携位置）
+dsh_agents_home_skills() { echo "${DSH_AGENTS_HOME:-$HOME/.agents}/skills"; }
 
 # skill 目录是否已在真机核实；未核实的不链接通用 skill
 h_skills_verified() {
@@ -186,6 +206,42 @@ resolve_skill() {
   fi
   [ -d "$REPO_ROOT/skills/$n" ] && { printf 'shared\t%s\n' "$REPO_ROOT/skills/$n"; return 0; }
   return 1
+}
+
+# ---------------------------------------------------------------- 全局已装检测
+# 判断某个 skill 在某个 harness 的用户级目录里是否已经可用。
+# 输出一行：<state><TAB><全局路径>
+#   repo  全局目录里就是这个 skill 的链接，指向 kk-ai 仓库同一源目录 → 项目里不必再链
+#   other 全局已装了同名 skill，但指向别处（副本/别的源）→ 项目里同样不必再链，但要提示来源不同
+#   broken 全局链接断了（目标已不存在）→ 不算可用，调用方告警后照常链进项目
+#   none  全局没有 → 照常链进项目
+global_skill_state() {
+  local h="$1" src="$2" name g cand want real
+  want="$(cd "$src" && pwd -P)"
+  name="$(basename "$src")"
+  for g in $(h_global_skills_dir "$h") \
+           $([ "$h" = "dsh" ] && dsh_agents_home_skills); do
+    [ -n "$g" ] || continue
+    cand="$g/$name"
+    [ -e "$cand" ] || [ -L "$cand" ] || continue
+    if [ -L "$cand" ]; then
+      real="$(cd "$cand" 2>/dev/null && pwd -P)" || real=""
+      if [ -z "$real" ]; then
+        printf 'broken\t%s\n' "$cand"; return 0
+      fi
+      if [ "$real" = "$want" ]; then
+        printf 'repo\t%s\n' "$cand"; return 0
+      fi
+    fi
+    printf 'other\t%s\n' "$cand"; return 0
+  done
+  printf 'none\t\n'
+}
+
+# 全局装的是哪个源（用于提示「来源与仓库不同」）
+global_skill_source() {
+  local p="$1"
+  if [ -L "$p" ]; then readlink "$p"; else echo "真实目录，非链接"; fi
 }
 
 # SKILL.md front-matter 的 description，压成一行
@@ -293,6 +349,45 @@ list_all() {
     if [ -z "$ALL_HARNESSES" ]; then
       info "未发现任何 harness（在 scripts/init.sh 的 ALL_HARNESSES 里声明）"
     fi
+  fi
+}
+
+# ---------------------------------------------------------------- globals
+# 列出各 harness 用户级目录里已装的 skill（只读，不改任何东西）。
+# 目的：推荐 skill 前先看哪些已经全局可用——已全局配置的不必再链进项目。
+list_globals() {
+  local h g n tgt only="${1:-}" first total=0
+  hdr "🌐 全局已装的 skill（用户级目录，本技能不会改动）"
+  for h in $ALL_HARNESSES; do
+    [ -n "$only" ] && [ "$h" != "$only" ] && continue
+    for g in $(h_global_skills_dir "$h"); do
+      first=1
+      [ -d "$g" ] || continue
+      for n in "$g"/*; do
+        [ -e "$n" ] || [ -L "$n" ] || continue
+        total=$((total+1))
+        if [ "$first" -eq 1 ]; then printf '\n%s（%s）→ %s\n' "$h" "$(harness_label "$h")" "$g"; first=0; fi
+        if [ -L "$n" ]; then
+          tgt="$(readlink "$n")"
+          if [ ! -e "$n" ]; then
+            printf '  · %-24s → %s  ⚠️ 断链，不算可用\n' "$(basename "$n")" "$tgt"
+          else
+            case "$tgt" in
+              "$REPO_ROOT"/*) printf '  · %-24s → kk-ai/%s\n' "$(basename "$n")" "${tgt#"$REPO_ROOT"/}" ;;
+              *)              printf '  · %-24s → %s\n' "$(basename "$n")" "$tgt" ;;
+            esac
+          fi
+        else
+          printf '  · %-24s （真实目录，非链接）\n' "$(basename "$n")"
+        fi
+      done
+    done
+  done
+  printf '\n'
+  if [ "$total" -eq 0 ]; then
+    info "所选范围内没有全局已装的 skill：所有 skill 都会照常链进项目"
+  else
+    info "这些 skill 对任何项目都已可用；计划里只需标注，不必再链进项目"
   fi
 }
 
@@ -449,6 +544,7 @@ TARGET_HARNESSES=""; SKILLS=""; AGENTS=""; COMMANDS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     index|list)     CMD="index"; shift ;;
+    globals)        CMD="globals"; shift ;;
     discover)       CMD="discover"; shift ;;
     plan)           CMD="plan"; DRY_RUN=1; shift ;;
     init)           CMD="init"; shift ;;
@@ -471,6 +567,7 @@ done
 
 case "$CMD" in
   index) list_all "${PROJECT:-all}"; exit 0 ;;
+  globals) list_globals "${PROJECT:-}"; exit 0 ;;
   discover)
     [ -n "$PROJECT" ] || { err "缺少项目路径"; usage; exit 2; }
     discover_project "$PROJECT"; exit 0 ;;
@@ -565,7 +662,29 @@ hdr "1. 创建目录结构"
 [ "$DRY_RUN" -eq 0 ] && mkdir -p "$PROJECT"
 dirs=""
 for h in $TARGET_HARNESSES; do
-  in_list "$h" "$skills_linkable" && [ -n "$linkable_skills" ] && dirs="$dirs $(h_skills_dir "$h")"
+  # skill 目录只在「该 harness 确实有 skill 要吃进来、且本机全局还没装」时才创建：
+  # 全局已配置的 skill 不必落地，空的 skill 目录也没有意义
+  in_list "$h" "$skills_linkable" || continue
+  # 只要这个 harness 还有 skill 要落地（全局没有，或全局那份已断）就得建目录
+  need_dir=0
+  for s in $linkable_skills; do
+    case "$(global_skill_state "$h" "$REPO_ROOT/skills/$s" | cut -f1)" in
+      none|broken) need_dir=1; break ;;
+    esac
+  done
+  if [ "$need_dir" -eq 0 ]; then
+    while IFS="$(printf '\t')" read -r hs name hsrc; do
+      [ "$hs" = "$h" ] || continue
+      case "$(global_skill_state "$h" "$hsrc" | cut -f1)" in
+        none|broken) need_dir=1; break ;;
+      esac
+    done <<EOF
+$harness_skills
+EOF
+  fi
+  [ "$need_dir" -eq 1 ] && dirs="$dirs $(h_skills_dir "$h")"
+done
+for h in $TARGET_HARNESSES; do
   while IFS= read -r d; do
     [ -n "$d" ] && dirs="$dirs $d"
   done < <(h_agent_dirs "$h")
@@ -578,7 +697,8 @@ for d in $(uniq_words "$dirs"); do
 done
 
 # 2) skills（通用源，逐 harness 落到各自的 skill 目录）
-LINKED_SKILLS=""            # "名字|来源说明"
+LINKED_SKILLS=""            # "名字|来源说明|落到的 harness"——只含真正链进项目的
+GLOBAL_SKILLS=""            # 每行：名字<TAB>状态<TAB>全局路径<TAB>harness —— 全局已装、因此跳过项目链接的
 if [ -n "$linkable_skills" ] || [ -n "$(echo "$harness_skills" | tr -d ' \n')" ]; then
   hdr "2. 链接 skills"
   if [ -z "$skills_linkable" ]; then
@@ -586,11 +706,45 @@ if [ -n "$linkable_skills" ] || [ -n "$(echo "$harness_skills" | tr -d ' \n')" ]
   else
     for s in $linkable_skills; do
       src="$REPO_ROOT/skills/$s"
+      pending=""               # 该 skill 还要链到哪些 harness（全局没有的）
+      gstates=""               # 全局已命中：<state>\t<全局路径>\t<harness>，每行一条
       for h in $skills_linkable; do
-        link_path "$src" "$PROJECT/$(h_skills_dir "$h")/$s" && LINKED_SKILLS="$LINKED_SKILLS
-$s|kk-ai/skills"
+        gst="$(global_skill_state "$h" "$src")"
+        case "${gst%%"$TAB_CHAR"*}" in
+          repo|other) gstates="$gstates
+${gst%%"$TAB_CHAR"*}$(printf '\t')${gst#*"$TAB_CHAR"}$(printf '\t')$h" ;;
+          broken)     warn "${s}：$(harness_label "$h") 的全局链接是断链（${gst#*"$TAB_CHAR"} → $(global_skill_source "${gst#*"$TAB_CHAR"}")），不算全局可用，仍链入项目"
+                      pending="$pending $h" ;;
+          *)          pending="$pending $h" ;;
+        esac
       done
-      info "${s}（通用，源 skills/${s}）"
+      has_global=0
+      if [ -n "$(printf '%s' "$gstates" | tr -d ' \n')" ]; then
+        has_global=1
+        # 去掉累积时留下的前导空行
+        gstates="$(printf '%s\n' "$gstates" | awk 'NF')"
+        GLOBAL_SKILLS="$GLOBAL_SKILLS
+$(printf '%s\n' "$gstates" | sed "s|^|$s$(printf '\t')|")"
+        while IFS="$TAB_CHAR" read -r gkind gpath gh; do
+          [ -n "$gkind" ] || continue
+          if [ "$gkind" = "repo" ]; then
+            ok "${s}：全局已配置（$(harness_label "$gh") ${gpath}），不再链入项目"
+          else
+            info "${s}：全局已装（$(harness_label "$gh") ${gpath} → $(global_skill_source "$gpath")，来源与仓库不同），不再链入项目"
+          fi
+        done <<EOF
+$gstates
+EOF
+      fi
+      # 其余 harness：照常链
+      for h in $pending; do
+        link_path "$src" "$PROJECT/$(h_skills_dir "$h")/$s" && LINKED_SKILLS="$LINKED_SKILLS
+$s|kk-ai/skills|$h"
+      done
+      [ "$has_global" -eq 0 ] && info "${s}（通用，源 skills/${s}）"
+      if [ "$has_global" -eq 1 ] && [ -n "$pending" ]; then
+        info "${s}：${pending# } 全局没有，仍需链入项目（$(for h in $pending; do printf '%s ' "$(h_skills_dir "$h")"; done | sed 's/ $//')）"
+      fi
     done
   fi
   while IFS="$(printf '\t')" read -r hs name src; do
@@ -601,8 +755,18 @@ $s|kk-ai/skills"
       continue
     fi
     if in_list "$hs" "$TARGET_HARNESSES"; then
-      link_path "$src" "$PROJECT/$hdir/$name" && LINKED_SKILLS="$LINKED_SKILLS
-$name|kk-ai/$hs/skills"
+      gst="$(global_skill_state "$hs" "$src")"
+      case "${gst%%"$TAB_CHAR"*}" in
+        repo|other)
+          ok "${name}：全局已配置（$(harness_label "$hs") ${gst#*"$TAB_CHAR"}），不再链入项目"
+          GLOBAL_SKILLS="$GLOBAL_SKILLS
+$name$(printf '\t')${gst%%"$TAB_CHAR"*}$(printf '\t')${gst#*"$TAB_CHAR"}$(printf '\t')$hs"
+          ;;
+        *)
+          link_path "$src" "$PROJECT/$hdir/$name" && LINKED_SKILLS="$LINKED_SKILLS
+$name|kk-ai/$hs/skills|$hs"
+          ;;
+      esac
     else
       warn "$name 是 ${hs} 专属 skill，只对 ${hs} 生效；本次 harness 为 ${TARGET_HARNESSES}"
     fi
@@ -663,27 +827,46 @@ for h in $TARGET_HARNESSES; do
   [ -n "$d" ] && docs="$docs $d"
 done
 docs="$(uniq_words "$docs")"
-if [ -n "$(echo "$LINKED_SKILLS$LINKED_AGENTS" | tr -d ' \n')${COMMANDS// /}" ]; then
+# 累积列表都以换行开头，整理掉首尾空行
+LINKED_SKILLS="$(printf '%s\n' "$LINKED_SKILLS" | awk 'NF')"
+GLOBAL_SKILLS="$(printf '%s\n' "$GLOBAL_SKILLS" | awk 'NF')"
+LINKED_AGENTS="$(printf '%s\n' "$LINKED_AGENTS" | awk 'NF')"
+if [ -n "$(echo "$LINKED_SKILLS$LINKED_AGENTS$GLOBAL_SKILLS" | tr -d ' \n')${COMMANDS// /}" ]; then
   blockfile="$(mktemp)"
   {
     echo "$BLOCK_BEGIN"
     echo "## 本项目的 Skill 与 Agent"
     echo
+    first_sec=1
     if [ -n "$(echo "$LINKED_SKILLS" | tr -d ' \n')" ]; then
-      echo "### Skills"
+      first_sec=0
+      echo "### Skills（已链入本项目）"
       echo
       echo "$LINKED_SKILLS" | awk -F'|' 'NF && !seen[$1]++ { printf "- `%s` — 源 %s\n", $1, $2 }'
       echo
       echo "使用方式：需要时读取对应目录下的 \`SKILL.md\` 并按其指令执行。"
     fi
-    if [ -n "$(echo "$LINKED_AGENTS" | tr -d ' \n')" ]; then
+    if [ -n "$(echo "$GLOBAL_SKILLS" | tr -d ' \n')" ]; then
+      [ "$first_sec" -eq 1 ] || echo
+      first_sec=0
+      echo "### Skills（已全局配置，未链入项目）"
       echo
+      echo "$GLOBAL_SKILLS" | awk -F'\t' 'NF && !seen[$1]++ {
+        if ($2 == "repo") printf "- `%s` — 全局可用（%s）\n", $1, $3;
+        else              printf "- `%s` — 全局可用（%s，来源与仓库不同）\n", $1, $3
+      }'
+      echo
+      echo "这些 skill 已在用户级目录可用，本项目不需要也不应再链接；若发现它们没有被加载，检查对应的全局目录。"
+    fi
+    if [ -n "$(echo "$LINKED_AGENTS" | tr -d ' \n')" ]; then
+      [ "$first_sec" -eq 1 ] || echo
+      first_sec=0
       echo "### Agents（harness 专属）"
       echo
       echo "$LINKED_AGENTS" | awk -F'|' 'NF && !seen[$0]++ { printf "- `%s` — 来自 %s\n", $1, $2 }'
     fi
     if [ -n "${COMMANDS// /}" ]; then
-      echo
+      [ "$first_sec" -eq 1 ] || echo
       echo "### Commands（按需手动链接，未自动建立）"
       echo
       for c in $(uniq_words "$COMMANDS"); do echo "- \`$c\`"; done
@@ -703,7 +886,8 @@ hdr "5. .gitignore"
 {
   gitignore_lines "$PROJ_TYPE"
   for h in $TARGET_HARNESSES; do
-    in_list "$h" "$skills_linkable" && [ -n "$linkable_skills" ] && echo "$(h_skills_dir "$h")/"
+    in_list "$h" "$skills_linkable" && [ -n "$(echo "$LINKED_SKILLS" | awk -F'|' -v h="$h" '$3 == h { print $1 }')" ] \
+      && echo "$(h_skills_dir "$h")/"
     while IFS= read -r d; do
       [ -n "$d" ] && echo "$d/"
     done < <(h_agent_dirs "$h")
@@ -746,7 +930,12 @@ hdr "✅ 完成：$PROJECT"
 for h in $TARGET_HARNESSES; do
   printf '   ├─ %s\n' "$(harness_label "$h")"
   if in_list "$h" "$skills_linkable"; then
-    printf '   │    skills → %s\n' "$(h_skills_dir "$h")"
+    hlinked="$(echo "$LINKED_SKILLS" | awk -F'|' -v h="$h" '$3 == h { printf "%s ", $1 }')"
+    if [ -n "$hlinked" ]; then
+      printf '   │    skills → %s：%s\n' "$(h_skills_dir "$h")" "$hlinked"
+    else
+      printf '   │    skills → 无需落地（选中的 skill 都已全局可用）\n'
+    fi
   elif [ -n "$(h_skills_dir "$h")" ]; then
     printf '   │    skills → %s（未核实，未链接）\n' "$(h_skills_dir "$h")"
   else
@@ -758,7 +947,12 @@ for h in $TARGET_HARNESSES; do
   printf '   │    docs   → %s\n' "$(h_instructions "$h")"
 done
 if [ -n "$(echo "$LINKED_SKILLS" | tr -d ' \n')" ]; then
-  printf '   ├─ skills: %s\n' "$(echo "$LINKED_SKILLS" | awk -F'|' 'NF && !seen[$1]++ { printf "%s ", $1 }')"
+  printf '   ├─ 链入项目的 skills: %s\n' \
+    "$(echo "$LINKED_SKILLS" | awk -F'|' 'NF && !seen[$1]++ { printf "%s ", $1 }')"
+fi
+if [ -n "$(echo "$GLOBAL_SKILLS" | tr -d ' \n')" ]; then
+  printf '   ├─ 全局已配置（未链入）: %s\n' \
+    "$(echo "$GLOBAL_SKILLS" | awk -F'\t' 'NF && !seen[$1]++ { printf "%s ", $1 }')"
 fi
 if [ -n "$(echo "$LINKED_AGENTS" | tr -d ' \n')" ]; then
   printf '   ├─ agents: %s\n' "$(echo "$LINKED_AGENTS" | awk -F'|' 'NF && !seen[$0]++ { printf "%s ", $1 }')"

@@ -56,6 +56,7 @@ kk-ai/
 
 ```bash
 skills/project-init/scripts/init.sh index            # 仓库现在有什么
+skills/project-init/scripts/init.sh globals          # 本机全局（用户级）装了什么
 skills/project-init/scripts/init.sh discover <项目>   # 某个项目现在接了什么
 ```
 
@@ -74,8 +75,9 @@ skills/project-init/scripts/init.sh discover <项目>   # 某个项目现在接�
 ### 给项目接上 skill
 
 ```bash
-# 看仓库现在有什么、项目现在接了什么
+# 看仓库现在有什么、全局装了什么、项目现在接了什么
 skills/project-init/scripts/init.sh index
+skills/project-init/scripts/init.sh globals
 skills/project-init/scripts/init.sh discover <项目路径>
 
 # 预览后执行
@@ -84,6 +86,8 @@ skills/project-init/scripts/init.sh init <项目路径> --harness opencode --ski
 ```
 
 参数写法：通用 skill 用 `--skill <name>`，harness 专属用 `--skill opencode/loop-by-herdr`；agent 同理支持 `--agent opencode/诸葛亮`。
+
+**已全局配置的 skill 不重复链进项目**：`plan`/`init` 会逐 harness 检查用户级目录，已可用的只打印「全局已配置，不再链入项目」并跳过；全局链接断了才算不可用。`globals` 就是这条判断的查询入口。
 
 详细工作流见 `skills/project-init/SKILL.md`。
 

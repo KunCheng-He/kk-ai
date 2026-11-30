@@ -2,14 +2,14 @@
 name: project-init
 description: |
   多 harness 项目初始化工具。当用户需要创建新项目、初始化项目、设置项目结构、接入新的 AI 编码工具时使用。按 kk-ai 仓库约定初始化：skills/ 下的通用 skill 与 <harness>/ 下的工具专属资源，通过符号链接按需进入项目。触发关键词："初始化项目"、"创建项目"、"新建项目"、"项目初始化"、"设置项目"、"init project"。即使用户未明确提及，但上下文暗示需要开始一个新项目或给项目接入新 harness 时，也应主动使用。
-version: 4.1.0
+version: 4.2.0
 ---
 
 # 项目初始化（多 harness）
 
 给一个项目接上该用的 skill 与 agent：从 kk-ai 仓库挑选资源，用**符号链接**放进目标 harness 的项目级目录，并写清库存清单与 `.gitignore`。
 
-本技能只做**项目级**初始化；全局（用户级）链接按需手工维护，不在本技能范围内。
+本技能只做**项目级**初始化；全局（用户级）链接按需手工维护，本技能**不会改动**它们。但推荐资源时必须**先看全局装了什么**：某个 skill 已经全局可用时，在推荐里说明即可，**不再链进项目**（见下面 §2 与 §4）。
 
 ## 仓库结构
 
@@ -20,7 +20,7 @@ kk-ai 仓库只有两层含义，判断的方法很简单：**把它单独拷给
 | `skills/<name>/` | 通用 skill（纯指令 + 可选脚本/模板） | 任何 harness |
 | `<harness>/` | 该工具专属资源，依赖该工具工作 | 只有那个工具 |
 
-`<harness>/` 里放该工具专属的资源（agent、command、专属 skill），**其中的文件增删不需要登记**，脚本直接扫目录。各工具的**项目级目录约定**（skill 放哪、agent 放哪、指令文件叫什么）记在 `scripts/init.sh` 的注册表里，当前支持 `opencode`、`pi` 和 `dsh`。
+`<harness>/` 里放该工具专属的资源（agent、command、专属 skill），**其中的文件增删不需要登记**，脚本直接扫目录。各工具的**项目级目录约定**（skill 放哪、agent 放哪、指令文件叫什么）和**全局目录约定**（`h_global_skills_dir`，用于判断"是否已全局配置"）记在 `scripts/init.sh` 的注册表里，当前支持 `opencode`、`pi` 和 `dsh`。
 
 ```
 kk-ai/
@@ -44,6 +44,7 @@ kk-ai/
 
 - 全局要用的 skill → 链接到各 harness 的用户级目录（手工维护）
 - 本项目的 skill → 链接到 `<项目>/.opencode/skills/`、`<项目>/.dsh/skills/` 等
+- **已经全局可用的 skill → 只说明，不进项目**：全局配置对所有项目生效，再链一份是重复，且会让"这个项目里有哪些 skill"变得难读
 - 只对某个工具成立的资源 → 只链到那个工具的目录
 
 链接**用绝对路径**，指向仓库源目录。这样仓库更新一处，所有项目同步生效；换机器时重新初始化即可（所以链接目录不进 git）。
@@ -66,14 +67,17 @@ kk-ai/
 
 ### 2. 巡检现状，再决定链什么
 
-**不要凭记忆列资源。** 两件事都要实际读当前仓库和当前项目，因为这两个目录的内容都会变：
+**不要凭记忆列资源。** 三件事都要实际读，因为这些内容都会变：
 
 ```bash
 ./scripts/init.sh index              # 仓库里现在有哪些 skill、每个 harness 有哪些专属资源
+./scripts/init.sh globals            # 本机全局（用户级）已装了哪些 skill —— 只读，不改动
 ./scripts/init.sh discover {项目路径}  # 项目里现在接了哪些东西（只读，不改文件）
 ```
 
-`index` 看的是仓库现状，`discover` 看的是项目现状。两者都跑过，才知道是**新建**还是**增量补**，也不会把一个已经不存在的 skill 写进计划。
+`index` 看仓库现状，`globals` 看本机全局现状，`discover` 看项目现状。三者都跑过，才知道是**新建**还是**增量补**，不会把已经不存在的 skill 写进计划，也能提前知道哪些 skill 不用再链。
+
+`globals` 的全局目录按 harness 取自 `scripts/init.sh` 的 `h_global_skills_dir`（DSH：`$DSH_HOME/skills` 与 `$DSH_AGENTS_HOME/skills`；OpenCode：`$XDG_CONFIG_HOME/opencode/skills`）。它只**读**，链接的增删仍由用户自己维护。
 
 ### 3. 收集需求
 
@@ -83,7 +87,7 @@ kk-ai/
 
 ### 4. 推荐资源
 
-按项目需求匹配 `index` 的实际输出。下表的「来源」一列就是要用的参数写法：
+按项目需求匹配 `index` 的实际输出，再拿 `globals` 的输出去重。下表的「来源」一列就是要用的参数写法：
 
 | 项目情况 | 资源 | 来源 |
 |---|---|---|
@@ -96,6 +100,16 @@ kk-ai/
 | 需要设计 agent 工作流 | `workflow-designer` | 通用 `skills/` |
 | 需要切换 DSH 会话角色 | `诸葛亮`、`universal-translator` | `opencode/agents/` |
 | 需要在 herdr 里跑「执行→审查→优化」循环 | `opencode/loop-by-herdr` | `opencode/skills/` |
+
+**推荐列表里必须标出全局状态**，每个 skill 分三种情况：
+
+| 全局状态 | 推荐里怎么写 | 是否进项目 |
+|---|---|---|
+| 全局已装且指向仓库同一源 | `mermaid —— 已全局配置（~/.dsh/skills），无需再链` | ❌ 不链 |
+| 全局装了但来源不是本仓库 | `mermaid —— 已全局装（指向 ~/other/mermaid，来源与仓库不同），无需再链` | ❌ 不链，但提示来源不同 |
+| 全局没有（或全局链接是断的） | `mermaid —— Mermaid 图表` | ✅ 链进项目 |
+
+**按 harness 分别判断，不要一刀切。** 用户同时要 DSH 和 OpenCode 时，某个 skill 可能只在 DSH 全局装了——那就只链到 OpenCode，DSH 侧不链。`plan`/`init` 会自动这样处理，推荐时也照这个口径说。
 
 **agent 的跨 harness 问题**：`opencode/agents/*.md` 是 markdown + frontmatter，OpenCode 与 Claude Code 原生支持；Pi 的 `k-subagents`/`k-priagent` 也读同格式，脚本会按目标目录改写扩展名。但 **DSH 没有文件式 agent**——只有 DSH 时，二选一并在计划里写明：
 
@@ -114,6 +128,8 @@ kk-ai/
   --type python
 ```
 
+`plan` 的输出本来就会区分「全局已配置，不再链入」与「仍需链入」，照它的结果改写成清单即可：
+
 ```
 ## 项目初始化计划
 
@@ -121,15 +137,19 @@ kk-ai/
 - [x] opencode —— .opencode/skills + .opencode/agents + AGENTS.md
 - [x] pi —— .pi/k-subagents + .pi/k-priagent + AGENTS.md（skill 目录未核实，不链 skill）
 
-### Skills（源：kk-ai/skills/）
-- [ ] research-workflow —— 证据驱动的调研工作流
-- [ ] mermaid —— Mermaid 图表
+### Skills
+已全局配置，不链入项目：
+- [x] mermaid —— 已全局配置（~/.dsh/skills/mermaid），无需再链
+- [x] research-workflow —— 已全局配置（~/.dsh/skills/research-workflow），OpenCode 侧仍会链入
+
+需要链入项目（源：kk-ai/skills/）：
+- [ ] kk-obsidian —— Obsidian 学习与记笔记工作流
 
 ### Agents（源：kk-ai/opencode/agents/）
 - [x] 诸葛亮.md —— 思维军师
 ```
 
-用当前 harness 的提问能力（DSH：`ask_user_question`；OpenCode：`question`）确认，允许调整勾选项。
+用当前 harness 的提问能力（DSH：`ask_user_question`；OpenCode：`question`）确认，允许调整勾选项。**若用户明确要求把已全局配置的 skill 也链进项目**，脚本没有强制开关——按本文最初的原则说明「全局已生效、再链一份是重复」，用户仍坚持时手工 `ln -s` 那个链接，并在汇报里注明这是手工覆盖。
 
 ### 6. 执行初始化
 
@@ -159,13 +179,15 @@ kk-ai/
 - **先预检**：任一 skill/agent 不存在就直接失败，不留半成品目录
 - **幂等**：已就绪的链接跳过；指令文件的受管区块原地刷新，不重复追加
 - **不覆盖**：目标位置是真实文件/目录时只告警，`--force` 也不动它
+- **全局已装的 skill 跳过**：逐 harness 检查用户级目录，已可用的只打印「全局已配置，不再链入项目」，不建链接、也不建空的 skill 目录；全局链接若已断，则不算可用、照常链入项目并告警
 - **按核实状态链接**：注册表里 `h_skills_verified` 为 `false` 的 harness（当前是 Pi）不会收到 skill 链接，并在输出里告警
 
 ### 7. 校验
 
 ```bash
-./scripts/init.sh discover {项目路径}    # 链接是否都指向 kk-ai，有没有断链
-cat {项目路径}/AGENTS.md                 # 只有一份受管区块
+./scripts/init.sh globals                # 确认哪些是全局已配置
+./scripts/init.sh discover {项目路径}    # 链接是否都指向 kk-ai，有没有断链；不应出现已全局配置的 skill
+cat {项目路径}/AGENTS.md                 # 只有一份受管区块，且区分「已链入」与「已全局配置」
 cat {项目路径}/.gitignore                # 只忽略链接目录
 ```
 
@@ -175,25 +197,27 @@ cat {项目路径}/.gitignore                # 只忽略链接目录
 ✅ 项目初始化完成：{项目路径}
 
 🧩 harness：opencode（.opencode/skills + agents）、pi（.pi/k-subagents + k-priagent）
-📦 Skills：research-workflow, mermaid          （源 kk-ai/skills/）
+📦 链入项目：kk-obsidian                     （源 kk-ai/skills/）
+🌐 全局已配置（未链入）：mermaid, research-workflow   （已在 ~/.dsh/skills 生效）
 📦 Agents：诸葛亮.md                           （源 kk-ai/opencode/agents/）
-📄 指令文件：AGENTS.md（已写入受管区块）
+📄 指令文件：AGENTS.md（已写入受管区块，含全局已配置清单）
 ⚙️  依赖：mermaid 需要 mmdc（npx @mermaid-js/mermaid-cli）
 
 🚀 下一步：cd {项目路径}
 ```
 
-汇报里要写清三件事：**东西从仓库哪个位置来**、**落到了项目哪个目录**、**这些 skill 有什么外部依赖**（`mmdc`、Node ≥18、Python 包等，按 `index` 里的说明确认后再说）。
+汇报里要写清四件事：**东西从仓库哪个位置来**、**落到了项目哪个目录**、**哪些 skill 因为已全局配置而没有进项目**（并说明它们同样可用）、**这些 skill 有什么外部依赖**（`mmdc`、Node ≥18、Python 包等，按 `index` 里的说明确认后再说）。
 
 ## 注意事项
 
 1. **仓库是唯一数据源**：资源清单一律来自 `index`，不要凭记忆或旧文档列资源
-2. **项目现状先巡检**：已有项目一律先 `discover`，避免重复链接或覆盖别人手动放的文件
-3. **通用与专属分开**：`skills/` 里的可以给任何 harness；`<harness>/` 里的只给那个 harness,混着链会让别的工具拿到无法工作的文件
-4. **只用绝对路径符号链接**：相对链接随目录移动失效；链接目录必须进 `.gitignore`
-5. **不删用户内容**：真实文件/目录永不覆盖，`--force` 只作用于链接
-6. **DSH 项目必须是 git 仓库**：DSH 用「最近含 `.git` 的祖先目录」判定项目根，再在其中找 `.dsh/skills`
-7. **只做项目级**：全局链接是用户级配置，本技能不改
+2. **全局查一遍再推荐**：推荐或链接 skill 前先 `globals`；已全局可用的只说明、不进项目，免得同一个 skill 出现两份、项目清单失真
+3. **项目现状先巡检**：已有项目一律先 `discover`，避免重复链接或覆盖别人手动放的文件
+4. **通用与专属分开**：`skills/` 里的可以给任何 harness；`<harness>/` 里的只给那个 harness,混着链会让别的工具拿到无法工作的文件
+5. **只用绝对路径符号链接**：相对链接随目录移动失效；链接目录必须进 `.gitignore`
+6. **不删用户内容**：真实文件/目录永不覆盖，`--force` 只作用于链接
+7. **DSH 项目必须是 git 仓库**：DSH 用「最近含 `.git` 的祖先目录」判定项目根，再在其中找 `.dsh/skills`
+8. **只读全局，不改全局**：`globals`/`plan`/`init` 只识别全局配置，从不创建或删除用户级链接；全局链接坏了告警即可，修复由用户决定
 
 ## 参考
 

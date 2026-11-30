@@ -96,15 +96,30 @@ DSH 有后者没有前者。这是它唯一的结构性差异，别的地方都�
 
 脚本对跨 harness 的 agent 会**告警但仍按其通用格式链接**，因为它只认扩展名。字段差异要自己看一遍。
 
-## 全局（用户级）配置不在本技能范围
+## 全局（用户级）配置：只读识别，不改动
 
-`project-init` 只做项目级。全局安装由手工维护，位置参考（**这是约定，不代表本机已经装好**）：
+`project-init` 只做项目级，全局安装仍由手工维护。但**推荐与链接前会先识别全局已装的 skill**：已可用的只说明，不再链进项目。
 
-| harness | 全局 skill 位置 | 全局指令文件 |
+位置来自注册表里的 `h_global_skills_dir`（尚未注册全局目录的 harness 返回空，即"不识别"）：
+
+| harness | 全局 skill 位置（注册表值） | 全局指令文件 |
 |---|---|---|
-| dsh | `~/.dsh/skills/<skill>`（逐 skill 建链接，目录本身是真实的） | `~/.dsh/AGENTS.md` |
-| opencode | `~/.config/opencode/skills/<skill>` | `~/.config/opencode/AGENTS.md` |
+| dsh | `$DSH_HOME/skills`（默认 `~/.dsh/skills`）；另识别 `$DSH_AGENTS_HOME/skills`（默认 `~/.agents/skills`，仅作第二源） | `~/.dsh/AGENTS.md` |
+| opencode | `$XDG_CONFIG_HOME/opencode/skills`（默认 `~/.config/opencode/skills`） | `~/.config/opencode/AGENTS.md` |
 | claude-code | `~/.claude/skills/<skill>` | `~/.claude/CLAUDE.md` |
 | pi | `~/.pi/agent/k-subagents/`、`~/.pi/agent/k-priagent/` | — |
+
+后两行只是约定记录：`claude-code`、`pi` 未在 `ALL_HARNESSES` 中，脚本不会识别它们的全局目录。
+
+判断规则（`global_skill_state`）：
+
+| 全局目录里的状态 | 结果 | plan/init 的动作 |
+|---|---|---|
+| 链接指向仓库**同一源目录** | `repo` | 只打印「全局已配置」，不链 |
+| 同名目录/链接指向别处 | `other` | 只提示「来源与仓库不同」，不链 |
+| 链接断了（目标不存在） | `broken` | 告警后**照常链进项目**，因为全局那份不可用 |
+| 没有同名项 | — | 正常链进项目 |
+
+用 `init.sh globals` 随时查看本机全局现状（断链会标注）。脚本从不创建、删除或修复这些用户级链接。
 
 原则与项目级一样：只链接明确要用的那几个，**不要**把整个 `skills/` 目录链进去——那样以后新增的 skill 会无条件暴露给所有项目。

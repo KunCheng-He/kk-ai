@@ -24,6 +24,9 @@ DSH 按 rank 顺序扫描以下根，**数字小的优先**（同名 skill 先�
   → 所以 DSH 项目务必是 git 仓库，否则 `.dsh/skills` 可能不在 DSH 认定的项目根下
 - 目录下每个 skill 一个子目录，含 `SKILL.md`（frontmatter 至少 `name` + `description`）
 - 只扫描一层：`<root>/<name>/SKILL.md` 或扁平的 `<root>/<name>.md`
+- **rank 400/500 就是 DSH 的全局层**：`init.sh` 用 `h_global_skills_dir`（`$DSH_HOME/skills`）和 `dsh_agents_home_skills`（`$DSH_AGENTS_HOME/skills`）识别它们。
+  已经在这里的 skill 对任何 DSH 项目都可用，`plan`/`init` 只在输出里说明，**不再链进 `.dsh/skills`**——
+  这也和 rank 优先级一致：`.dsh/skills` 排第一，项目里再放一份只会遮蔽全局那份，不会有额外好处
 
 ## 没有文件式 agent
 

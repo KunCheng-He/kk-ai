@@ -54,6 +54,7 @@ kk-ai/
 
 ```bash
 skills/project-init/scripts/init.sh index            # 仓库现在有哪些 skill 与 harness 专属资源
+skills/project-init/scripts/init.sh globals          # 本机全局（用户级）已经装了哪些 skill
 skills/project-init/scripts/init.sh discover <项目>   # 某个项目现在接了什么
 ```
 
@@ -68,8 +69,9 @@ skills/project-init/scripts/init.sh discover <项目>   # 某个项目现在接�
 [`skills/project-init`](skills/project-init/SKILL.md) 是其他所有 skill 进入项目的方式。给一个项目接上资源：
 
 ```bash
-# 1. 看仓库里有什么、项目里现在接了什么（只读）
+# 1. 看仓库里有什么、全局装了什么、项目里现在接了什么（只读）
 skills/project-init/scripts/init.sh index
+skills/project-init/scripts/init.sh globals
 skills/project-init/scripts/init.sh discover <项目路径>
 
 # 2. 先预览计划，不落盘
@@ -85,6 +87,8 @@ skills/project-init/scripts/init.sh init <项目路径> --harness opencode --ski
 - harness 专属资源要带前缀：`--skill opencode/loop-by-herdr`、`--agent opencode/诸葛亮`
 
 `init` 会建好目录、链接资源、在指令文件里写入受管区块、补 `.gitignore`。脚本是**幂等**的：已就绪的跳过，`--force` 只重建链接，并且绝不覆盖目标位置的真实文件。
+
+**已经全局装好的 skill 不会再链进项目**：脚本会逐 harness 检查用户级目录，已可用的只在计划里说明「全局已配置，不再链入项目」。全局链接若是断的，则视为不可用、照常链入项目并告警。
 
 完整的推荐资源表、跨 harness 注意事项见 [`skills/project-init/SKILL.md`](skills/project-init/SKILL.md)。
 
