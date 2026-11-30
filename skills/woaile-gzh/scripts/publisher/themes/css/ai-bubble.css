@@ -19,8 +19,10 @@
     background-color: #ffffff;
     color: rgb(63, 63, 63);
     font-family: Optima-Regular, Optima, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', Cambria, Cochin, Georgia, Times, 'Times New Roman', serif;
-    font-size: 15px;
-    line-height: 26px;
+    /* C2 发布正文固定走编辑器粘贴，微信会把最外层容器重写为 17px / 1.6；
+       主题基准对齐到同一数值，让转换预览与最终产出一致 */
+    font-size: 17px;
+    line-height: 1.6;
     letter-spacing: 0.05em;
     text-align: left;
 }
@@ -78,7 +80,7 @@
     margin: 0;
     padding-bottom: 1em;
     color: rgb(63, 63, 63);
-    line-height: 26px;
+    line-height: 1.6;
     letter-spacing: 0.05em;
     text-align: left;
 }
@@ -137,7 +139,7 @@
 .article-content ol {
     margin: 8px 0;
     padding-left: 22px;
-    line-height: 26px;
+    line-height: 1.6;
 }
 
 .article-content li {

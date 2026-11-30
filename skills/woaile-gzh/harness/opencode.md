@@ -8,7 +8,7 @@
 - 角色加载：用 `task` 派生文件式 agent。`.opencode/agents/` 下建两个薄壳角色文件，**正文只写一句「先读 `<本 skill 绝对路径>/roles/writer.md`（或 `reviewer.md`）并按其执行」**，不复制规范内容。
   - 规范仍只在 `roles/` 维护；agent 文件是平台必需的入口，不含规则，改规范不必同步 agent 文件。
   - 若平台支持角色文件内直接引用外部路径，用引用；不支持时必须保留人工 diff 检查。
-- 主 Agent 负责关口：三个关口都用 `question` 工具在主会话完成。
+- 主 Agent 负责关口：三个关口（大纲确认、成稿终审、发布确认）都用 `question` 工具在主会话完成。
 
 ## 派生与续接
 
@@ -17,26 +17,37 @@
 | 派生执行者 | `task`，调用 `woaile-gzh-writer` / `woaile-gzh-reviewer`，返回 `task_id` |
 | 等结果 | 必须等 task 返回，才能向用户展示大纲/成稿或进下一阶段 |
 | 续接 | 用同一个 `task_id` 继续原任务，保留上下文 |
-| 补采 | 续接同一个 `browser-researcher`，不新建，否则 ego task space 与登录态丢失 |
+| 补采 | 续接同一个采集执行，不新建，否则浏览器 task space 与登录态丢失 |
 
 角色能力约束（OpenCode 侧）：
 
 - agent frontmatter 里用 `permission` 收紧权限：审查 agent 设 `edit: deny`、`write: deny`，只读才真正被硬约束
 - 写作 agent 设 `task: deny`，使其不能再派生
-- 采集 agent 允许加载 skill，以便使用 `ego-browser`
+- 采集 agent 允许加载 skill，以便使用浏览器工具
+
+## 外部调研工作流
+
+环境里存在独立调研 skill 时，阶段 2 优先调用它：任务输入带工作目录绝对路径、`调研报告.md` 路径、`素材/` 路径，以及「所有产物落工作目录」的约束。它的方法与模板自带；平台适配见该工作流自己的 `harness/opencode.md`。
 
 ## 取数
 
 - **静态页面**：`webfetch`。不要把整页 HTML 留在主上下文。
-- **搜索、登录态、动态渲染、翻页、截图**：`browser-researcher` agent + `ego-browser`，串行执行。
+- **搜索、登录态、动态渲染、翻页、截图**：交给能驱动真实浏览器的工具，串行执行；补采续接同一采集执行。
 - 图片初审：能读图才读；读不了就退回可编程校验（`sips`、`file`、`stat`）。
 
-## 发布
+## 开跑前体检
 
-命令与 DSH 完全相同，见 `harness/dsh.md`「发布」一节（发布器是纯 Python 脚本，与 Harness 无关）。唯一差异：
+体检项见 `SKILL.md` 阶段 1，结果写进 `{工作目录}/环境体检.md`，后续执行者直接引用结论：
 
-- OpenCode 通常直接继承终端环境变量，**不需要**覆盖 `HOME`
-- 若沙箱限制写 `~/.cache`，按 DSH 的做法把 `HOME` 指到 `$TMPDIR/woaile-gzh-home`
+- **浏览器能力**：有没有可用的浏览器工具，用其自检手段确认真能驱动；没有就记「无浏览器能力」，交互式采集降级。
+- **生图能力**：有没有可直接调用的生图工具；没有就记「无生图能力」，阶段 4 交用户手动辅助。
+- **发布器参考项**（只记录，不阻塞）：node 可用、`scripts/publisher/node_modules` 存在；`WOAILE_GZH_APPID` / `WOAILE_GZH_SECRET` 只记有无，不 echo 值。
+
+## 发布（C2：API 传图 + 浏览器粘贴正文）
+
+命令与 DSH 完全相同，见 `harness/dsh.md`「发布」节（发布器是纯 JS 脚本，与 Harness 无关）。node 优先用 DSH 自带绝对路径；OpenCode 若继承终端 PATH 且 node 可见，也可直接用 `node`。token 缓存已在系统临时目录，**不需要覆盖 `HOME`**。凭证配置（真实环境变量 / 用户级 `~/.config/woaile-gzh-publisher/env` 回退）与 40164 IP 白名单处理同 DSH；Agent 不得读取或 echo 凭证内容。
+
+拿到 `media_id` 与 `html_path` 后的浏览器粘贴步骤见 `references/publishing.md`。
 
 ## 已知限制
 

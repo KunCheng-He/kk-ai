@@ -1,0 +1,17 @@
+{
+  "name": "woaile-gzh-publisher",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "「我AI了」公众号 C2 发布器：Markdown → 主题 HTML，图片走微信 API，正文交浏览器粘贴",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "juice": "^11.0.0",
+    "markdown-it": "^14.1.0",
+    "markdown-it-attrs": "^4.3.1",
+    "yaml": "^2.6.0"
+  }
+}

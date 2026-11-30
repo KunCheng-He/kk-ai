@@ -7,7 +7,7 @@
 - skill 由项目 `.dsh/skills/` 或用户级技能目录发现；触发关键词命中后主 Agent 加载本 skill。
 - 角色加载：用 `subagent` 派生子代理，prompt 里把 `roles/writer.md` 或 `roles/reviewer.md` 的**绝对路径**给它，要求先读该文件再执行，并声明「先调用 `skill` 加载 `woaile-gzh`」以取得项目上下文。
 - 不要复制规范正文进 prompt：规范只在 `roles/` 维护，prompt 里只放路径与任务输入。
-- 主 Agent 负责关口：子代理不能向用户提问，三个关口都用 `ask_user_question` 在主会话完成。
+- 主 Agent 负责关口：子代理不能向用户提问，三个关口（大纲确认、成稿终审、发布确认）都用 `ask_user_question` 在主会话完成。
 
 ## 派生与续接
 
@@ -16,47 +16,88 @@
 | 派生执行者 | `subagent`，立即返回 `agent_id`，结果稍后以完成通知到达 |
 | 等结果 | 必须等子代理返回或收到运行时通知，才能向用户展示大纲/成稿或进下一阶段 |
 | 续接 | `send_message(agent_id, …)` 唤醒原会话，上下文与浏览器 task space 都保留 |
-| 补采 | 一律续接同一个采集子代理；不要新建，新建会丢掉 ego 登录态 |
+| 补采 | 一律续接同一个采集子代理；不要新建，新建会丢掉登录态与浏览器 task space |
 
 子代理约束（DSH 实际行为，按此设计任务）：
 
 - 不能再派生 subagent → 浏览器采集只能由一个子代理串行做完，不做多层委派
 - 不能向用户提问、不能请求审批 → 任何需要审批的操作会被自动拒绝
-- 只派项目内读写、`web_fetch`、`ego-browser` 这类无需审批的任务；不要让子代理 `sudo`、装软件、写工作区外路径
+- 只派项目内读写、静态取数、浏览器交互这类无需审批的任务；不要让子代理 `sudo`、装软件、写工作区外路径
 - 「只读」只能靠 prompt 约束，没有权限等价物 → 审查后自己 `git diff` 确认没改稿
+
+## 外部调研工作流
+
+环境里存在独立调研 skill（如 `research-workflow`）时，阶段 2 优先调用它：主 Agent 加载该 skill 并按其入口担任协调者——派采集、守门禁属于编排，不违反「只做编排」。任务输入必须带：工作目录绝对路径、`调研报告.md` 路径、`素材/` 路径，以及「所有产物落工作目录」的约束。它的方法、模板、门禁自带，不传本 skill 的模板。
+
+只能派单个执行者整体跑时，按该工作流能力契约的 spawn 降级串行执行；阻塞项由执行者回报，主 Agent 用 `ask_user_question` 问用户。
 
 ## 取数
 
-- **静态页面**：`web_fetch`。页面少时主 Agent 直接取，但不要把整页 HTML 留在主上下文。
-- **搜索、登录态、动态渲染、翻页、截图**：`ego-browser`。子代理 prompt 要求先 `skill` 加载 `ego-browser`，用 heredoc 方式执行；与用户共用浏览器配置，用户登录后即可用。
-- 图片初审：`read_image` 能读才读；读不了就退回可编程校验（`sips -g pixelWidth -g pixelHeight`、`file`、`stat -f%z`）。
+按**能力**分派，不按工具名分派。手里有什么浏览器工具就用什么，不要因为某份文档提过某个名字就去安装或改换它。
 
-## 发布
+| 能力 | 做法 |
+|---|---|
+| 静态页面 | 优先用静态抓取工具。页面少时主 Agent 直接取，但不要把整页 HTML 留在主上下文 |
+| 搜索、登录态、动态渲染、翻页、截图 | 交给**能驱动真实浏览器的工具**（CLI 或注入工具均可），复用用户已登录的浏览器配置 |
+| 图片初审 | 能读图才读；读不了就退回可编程校验（`sips -g pixelWidth -g pixelHeight`、`file`、`stat -f%z`） |
 
-先解析发布器目录，再执行。不要用 `uv run`（会读写工作区外的 uv 缓存）。
+浏览器工具的两个通用注意点，与具体是哪个工具无关：
+
+- **自己的命令自己配好执行环境。** 用 CLI 形式的工具时，可执行文件常在默认 `PATH` 外，且**每个子代理都是新 shell**；把配环境的步骤前置，不要依赖前一个执行者 export 过的东西，否则采集会以 `command not found` 开场。用注入工具（直接可调用的函数）则没有这一层。
+- **同一轮采集只用一个浏览器工具、一个会话。** 换工具或新建会话会丢掉登录态，补采一律续接原会话。
+
+## 开跑前体检
+
+阶段 1 建好工作目录后立刻做一次（体检项见 `SKILL.md` 阶段 1），结果写进 `{工作目录}/环境体检.md`。目的是把「跑到一半才发现工具不可用」提前到零成本的位置，**同时确定这一轮用哪个浏览器工具、走哪条生图路径**。
+
+体检**先发现、再判读**，不预设任何工具：
+
+1. **发现**：看当前会话可用的工具里有没有浏览器能力（可调用的浏览器工具函数，或可用 CLI）。没有就记「无浏览器能力」，阶段 2 的交互式采集转人工或降级为静态抓取。
+2. **可用性**：用该工具自己的自检手段确认能真正驱动浏览器。CLI 形式通常有 `status` / `doctor` 一类子命令；注入工具能发起一次只读查询即可。
+3. **判读**：健康检查里出现 `FAIL`、`N/A` 不等于不可用，要区分「真不可用」和「沙箱对某条权限的检查失败」。判不准就实际做一次最小动作（打开一个只读页面再关闭）来验证，比读报告可靠。
+4. **生图能力**：看有没有可直接调用的生图工具（工具函数或可用 CLI）。有就记下工具与调用方式，阶段 4 直接生图；没有就记「无生图能力」，阶段 4 告知用户、交用户手动辅助。
+5. **记录**：把「本轮用哪个浏览器工具、生图走哪条路径、自检结论、验证方式」写进 `环境体检.md`，后续子代理的 prompt 直接引用这份结论，不要每个子代理各自去发现一遍。
+
+发布器参考项（只记录，不阻塞流程）：
+
+- **发布器可用性**：确认 node 可用（优先 DSH 自带 node 绝对路径，见「发布」节）且 `scripts/publisher/node_modules` 存在；依赖缺失按「发布」节装一次。
+- **发布凭证**：确认 `WOAILE_GZH_APPID` / `WOAILE_GZH_SECRET` 是否在场。**只记有无，不 echo 值**。
+
+## 发布（C2：API 传图 + 浏览器粘贴正文）
+
+发布器是 JS（`scripts/publisher/`），用 node 运行。**优先用 DSH 自带 node 的绝对路径**，不依赖 PATH——fnm 等版本管理器的 multishell PATH 在每个新 shell 里不可见（与浏览器 CLI 的 PATH 坑同源）：
 
 ```bash
+NODE="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
 PUB="$(realpath woaile-gzh)/scripts/publisher"
-test -x "$PUB/.venv/bin/python" && echo "venv ok"
+test -d "$PUB/node_modules" && echo "deps ok"
+```
+
+依赖缺失时在 `$PUB` 里装一次（任何可用的 npm/pnpm 均可，缓存指到临时区）：
+
+```bash
+cd "$PUB" && npm_config_cache="${TMPDIR:-/tmp}/npm-cache" npm install --no-audit --no-fund
 ```
 
 ```bash
 # 配置检查（输出自动脱敏）
-PYTHONDONTWRITEBYTECODE=1 "$PUB/.venv/bin/python" "$PUB/main.py" config check
+"$NODE" "$PUB/main.mjs" config check
 
-# 转换预检：不产生草稿、不上传素材
-PYTHONDONTWRITEBYTECODE=1 "$PUB/.venv/bin/python" "$PUB/main.py" publish "{成稿绝对路径}" --cover "{封面绝对路径}" --dry-run
+# 预检：不上传、不建草稿，写出 发布预览.html（图片用本地路径）
+"$NODE" "$PUB/main.mjs" prepare "{成稿绝对路径}" --cover "{封面绝对路径}" --dry-run
+
+# 真实发布准备：uploadimg 正文图 + 封面永久素材 + draft/add 草稿壳，
+# 写出含已上传 mmbiz URL 的 发布预览.html，返回 media_id
+"$NODE" "$PUB/main.mjs" prepare "{成稿绝对路径}" --cover "{封面绝对路径}"
 ```
 
-真实发布要把 `HOME` 指到临时目录：发布器把 token 缓存在 `~/.cache/woaile-gzh-publisher`，Workspace Write 下工作区外不可写。
+token 缓存已指到系统临时目录（`os.tmpdir()`），**不需要覆盖 `HOME`**。每次 bash 调用都是新 shell，`NODE`/`PUB` 必须在同一条命令里重新解析。
 
-```bash
-HOME="${TMPDIR:-/tmp}/woaile-gzh-home" \
-PYTHONDONTWRITEBYTECODE=1 \
-"$PUB/.venv/bin/python" "$PUB/main.py" publish "{成稿绝对路径}" --cover "{封面绝对路径}"
-```
+**凭证配置**：凭证属于用户环境，不进 skill 资产。脚本按顺序读 `WOAILE_GZH_APPID` / `WOAILE_GZH_SECRET`：真实环境变量 → `~/.config/woaile-gzh-publisher/env`（.env 格式，用户级目录）。文件缺失时脚本返回配置指引，由主 Agent 提示用户在终端创建（两行键值＋`chmod 600`，值取自公众号后台「设置与开发 → 开发接口管理 → 基本配置」）。**Agent 不得读取、写入或 echo 凭证文件内容**，`config check` 只报告脱敏有无。
 
-每次 bash 调用都是新 shell，`PUB` 必须在同一条命令里重新解析。
+**IP 白名单（40164）**：家庭宽带公网 IP 经常变化，API 报 40164 是预期内的常见情况，不是故障：把报错中的当前公网 IP 展示给用户，请用户到后台「设置与开发 → 开发接口管理 → 基本配置 → IP白名单」手动添加；用户确认后重做预检、再次确认再重发，不自动重试。
+
+拿到 `media_id` 与 `html_path` 后，浏览器打开该草稿、粘贴正文、核对、保存：步骤、已验证手法、待实测假设与降级路径见 `references/publishing.md`。
 
 ## 已知限制
 
@@ -65,5 +106,4 @@ PYTHONDONTWRITEBYTECODE=1 \
 | 子代理不能提问 | 阻塞项写进子代理返回，由主 Agent 用 `ask_user_question` 统一问 |
 | 子代理不能再派生 | 采集任务一次给全；需要补采取续接而非拆任务 |
 | 无「只读」权限硬约束 | prompt 声明 + 事后 `git diff` 验收 |
-| 桌面版不继承终端 shell 环境变量 | 缺 `WOAILE_GZH_APPID/SECRET` 时请用户注入，不要 echo 值 |
-| 工作区外不可写 | token 缓存用 `HOME` 覆盖到 `$TMPDIR` |
+| 桌面版不继承终端 shell 环境变量 | 凭证放 `~/.config/woaile-gzh-publisher/env`（脚本自动加载）；缺失时按脚本返回的指引提示用户配置；不要 echo 值 |
