@@ -51,7 +51,7 @@ usage() {
 
 选项：
   --harness <列表>   目标 harness，逗号/空格分隔
-                     可用：见脚本内 ALL_HARNESSES（当前 opencode pi）
+                     可用：见脚本内 ALL_HARNESSES（当前 opencode pi dsh）
                      默认：探测当前会话的 harness
   --skill <列表>     通用 skill 名（<repo>/skills/<name>），可省略 .md
   --agent <列表>     harness 专属 agent，可带前缀：opencode/诸葛亮 或裸名 诸葛亮
@@ -83,7 +83,7 @@ EOF
 #   4. 在 references/harnesses.md 表格加一行
 # 其余逻辑不用动。
 
-ALL_HARNESSES="opencode pi"
+ALL_HARNESSES="opencode pi dsh"
 
 # 该 harness 在仓库里的资源目录（缺省 = 名字本身）
 h_source_dir() { echo "$1"; }
@@ -92,6 +92,7 @@ h_source_dir() { echo "$1"; }
 h_skills_dir() {
   case "$1" in
     opencode) echo ".opencode/skills" ;;
+    dsh)      echo ".dsh/skills" ;;
     *)        echo "" ;;
   esac
 }
@@ -99,8 +100,8 @@ h_skills_dir() {
 # skill 目录是否已在真机核实；未核实的不链接通用 skill
 h_skills_verified() {
   case "$1" in
-    opencode) echo "true" ;;
-    *)        echo "false" ;;
+    opencode|dsh) echo "true" ;;
+    *)            echo "false" ;;
   esac
 }
 
@@ -109,6 +110,7 @@ h_agent_dirs() {
   case "$1" in
     opencode) printf '%s\n' ".opencode/agents" ;;
     pi)       printf '%s\n' ".pi/k-subagents" ".pi/k-priagent" ;;
+    dsh)      : ;;                 # DSH 无文件式 agent
     *)        : ;;
   esac
 }
@@ -124,8 +126,8 @@ h_agent_ext() {
 # 项目级指令文件；空 = 不写
 h_instructions() {
   case "$1" in
-    opencode|pi) echo "AGENTS.md" ;;
-    *)           echo "" ;;
+    opencode|pi|dsh) echo "AGENTS.md" ;;
+    *)               echo "" ;;
   esac
 }
 
@@ -141,6 +143,7 @@ harness_label() {
   case "$1" in
     opencode) echo "OpenCode" ;;
     pi)       echo "Pi" ;;
+    dsh)      echo "DSH" ;;
     *)        echo "$1" ;;
   esac
 }
@@ -150,6 +153,7 @@ harness_status() {
   case "$1" in
     opencode) echo "skill / agent / 指令文件均已在真机使用中核实；command 不自动链接" ;;
     pi)       echo "agent 目录来自 pi-k-subagent / pi-agent-switcher 扩展；Pi 核心是否有 skill 机制未核实" ;;
+    dsh)      echo "skill 与指令文件来自 DSH 源码 + 本机实测；无文件式 agent" ;;
     *)        echo "" ;;
   esac
 }

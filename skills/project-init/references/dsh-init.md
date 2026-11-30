@@ -3,8 +3,7 @@
 本文的事实来自 DSH 自身实现（`dsh-skill` / `dsh-skill-filesystem` / `dsh-agent-instructions` 包），
 并已在本机 DSH 会话中实测。
 
-**注**：注册表里当前没有 `dsh`，所以 `init.sh --harness dsh` 会报未知 harness。
-需要给 DSH 项目做自动初始化时，按文末在 `scripts/init.sh` 的注册表里加几条分支即可。
+**注**：注册表里已有 `dsh`，可以直接 `init.sh --harness dsh` 自动初始化（下文「加进注册表」一节保留为记录，不必再改）。
 
 ## Skill 发现根与优先级
 
@@ -66,7 +65,7 @@ my-proj/
 
 ## 加进注册表
 
-在 `scripts/init.sh` 的注册表段改三处（`ALL_HARNESSES` 加 `dsh`）：
+已落在 `scripts/init.sh` 的注册表段，改动如下（`ALL_HARNESSES` 含 `dsh`）：
 
 ```bash
 h_skills_dir() {

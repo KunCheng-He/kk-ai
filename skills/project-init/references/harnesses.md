@@ -17,7 +17,7 @@
 | `gemini-cli` | `.agents/skills/` ⚠️ | — | `GEMINI.md` | ❌ | ⚠️ 同上 |
 | `cursor` | `.agents/skills/` ⚠️ | — | `.cursor/rules/project-init.mdc` | ❌ | — 规则文件带 frontmatter |
 
-> 注册表里当前只有 `opencode` 与 `pi`，所以脚本**只能初始化这两个**。
+> 注册表里当前有 `opencode`、`pi` 与 `dsh`，所以脚本**只能初始化这三个**。
 > 表里其余的 harness 是已确认的路径约定；要用时新建对应目录和 JSON，按 [repository.md](repository.md) 的步骤走。
 
 验证状态含义：

@@ -20,7 +20,7 @@ kk-ai 仓库只有两层含义，判断的方法很简单：**把它单独拷给
 | `skills/<name>/` | 通用 skill（纯指令 + 可选脚本/模板） | 任何 harness |
 | `<harness>/` | 该工具专属资源，依赖该工具工作 | 只有那个工具 |
 
-`<harness>/` 里放该工具专属的资源（agent、command、专属 skill），**其中的文件增删不需要登记**，脚本直接扫目录。各工具的**项目级目录约定**（skill 放哪、agent 放哪、指令文件叫什么）记在 `scripts/init.sh` 的注册表里，当前支持 `opencode` 和 `pi`。
+`<harness>/` 里放该工具专属的资源（agent、command、专属 skill），**其中的文件增删不需要登记**，脚本直接扫目录。各工具的**项目级目录约定**（skill 放哪、agent 放哪、指令文件叫什么）记在 `scripts/init.sh` 的注册表里，当前支持 `opencode`、`pi` 和 `dsh`。
 
 ```
 kk-ai/
