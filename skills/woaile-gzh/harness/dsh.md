@@ -63,7 +63,7 @@
 - **发布器可用性**：确认 node 可用（优先 DSH 自带 node 绝对路径，见「发布」节）且 `scripts/publisher/node_modules` 存在；依赖缺失按「发布」节装一次。
 - **发布凭证**：确认 `WOAILE_GZH_APPID` / `WOAILE_GZH_SECRET` 是否在场。**只记有无，不 echo 值**。
 
-## 发布（C2：API 传图 + 浏览器粘贴正文）
+## 发布（按正文长度分流：短文纯 API ／ 长文含图骨架＋人工分段）
 
 发布器是 JS（`scripts/publisher/`），用 node 运行。**优先用 DSH 自带 node 的绝对路径**，不依赖 PATH——fnm 等版本管理器的 multishell PATH 在每个新 shell 里不可见（与浏览器 CLI 的 PATH 坑同源）：
 
@@ -83,11 +83,13 @@ cd "$PUB" && npm_config_cache="${TMPDIR:-/tmp}/npm-cache" npm install --no-audit
 # 配置检查（输出自动脱敏）
 "$NODE" "$PUB/main.mjs" config check
 
-# 预检：不上传、不建草稿，写出 发布预览.html（图片用本地路径）
+# 预检：不上传、不建草稿，写出 发布预览.html（图片用本地路径），报告 mode 与 content_length；
+# 长文（manual-segments）另写 分段/ 与 分段清单.md 供预览
 "$NODE" "$PUB/main.mjs" prepare "{成稿绝对路径}" --cover "{封面绝对路径}" --dry-run
 
-# 真实发布准备：uploadimg 正文图 + 封面永久素材 + draft/add 草稿壳，
-# 写出含已上传 mmbiz URL 的 发布预览.html，返回 media_id
+# 真实发布准备：uploadimg 正文图 + 封面永久素材 + 按 mode 建草稿
+# （api-full 全文直推 / manual-segments 含图骨架），写出含已上传 mmbiz URL 的 发布预览.html，
+# 返回 media_id 与 mode；长文另返回 分段清单.md 与 分段/ 路径
 "$NODE" "$PUB/main.mjs" prepare "{成稿绝对路径}" --cover "{封面绝对路径}"
 ```
 
@@ -97,7 +99,12 @@ token 缓存已指到系统临时目录（`os.tmpdir()`），**不需要覆盖 `
 
 **IP 白名单（40164）**：家庭宽带公网 IP 经常变化，API 报 40164 是预期内的常见情况，不是故障：把报错中的当前公网 IP 展示给用户，请用户到后台「设置与开发 → 开发接口管理 → 基本配置 → IP白名单」手动添加；用户确认后重做预检、再次确认再重发，不自动重试。
 
-拿到 `media_id` 与 `html_path` 后，浏览器打开该草稿、粘贴正文、核对、保存：步骤、已验证手法、待实测假设与降级路径见 `references/publishing.md`。
+拿到 `media_id` 与 `mode` 后按通道收尾，**主 Agent 不再操作浏览器粘贴正文**：
+
+- `api-full`：草稿已含全文。汇报 media_id，提示用户到后台草稿箱核对样式/图片/字数后发布。
+- `manual-segments`：草稿骨架已含图片。把 `分段清单.md` 与 `分段/段NN.html` 路径交给用户，由用户按清单人工逐段粘贴到对应空行、核对、填摘要、保存。
+
+通道判据、人工粘贴步骤、待实测假设与降级路径见 `references/publishing.md`。
 
 ## 已知限制
 

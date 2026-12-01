@@ -43,11 +43,11 @@
 - **生图能力**：有没有可直接调用的生图工具；没有就记「无生图能力」，阶段 4 交用户手动辅助。
 - **发布器参考项**（只记录，不阻塞）：node 可用、`scripts/publisher/node_modules` 存在；`WOAILE_GZH_APPID` / `WOAILE_GZH_SECRET` 只记有无，不 echo 值。
 
-## 发布（C2：API 传图 + 浏览器粘贴正文）
+## 发布（按正文长度分流：短文纯 API ／ 长文含图骨架＋人工分段）
 
 命令与 DSH 完全相同，见 `harness/dsh.md`「发布」节（发布器是纯 JS 脚本，与 Harness 无关）。node 优先用 DSH 自带绝对路径；OpenCode 若继承终端 PATH 且 node 可见，也可直接用 `node`。token 缓存已在系统临时目录，**不需要覆盖 `HOME`**。凭证配置（真实环境变量 / 用户级 `~/.config/woaile-gzh-publisher/env` 回退）与 40164 IP 白名单处理同 DSH；Agent 不得读取或 echo 凭证内容。
 
-拿到 `media_id` 与 `html_path` 后的浏览器粘贴步骤见 `references/publishing.md`。
+拿到 `media_id` 与 `mode` 后按通道收尾（api-full 提示用户后台核对；manual-segments 把 `分段清单.md` 与 `分段/段NN.html` 交用户人工粘贴），主 Agent 不操作浏览器粘贴正文。步骤见 `references/publishing.md`。
 
 ## 已知限制
 

@@ -157,7 +157,7 @@ export class MarkdownConverter {
 
     const { innerHtml, containerStyleStr } = this._applyCss(`<div class="article-content">${$raw.html()}</div>`);
     const finalHtml = this.theme.wrapContent(innerHtml, containerStyleStr);
-    // C2 流程正文走浏览器粘贴，无微信 API 2 万字符限制，不做长度拦截。
+    // 转换器不做长度拦截：content 2 万字符分流在 prepare（main.mjs）按最终 HTML 长度决定。
     return { html: finalHtml, hasTables: this.hasTables, hasCodeBlocks: this.hasCodeBlocks };
   }
 

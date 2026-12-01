@@ -1,9 +1,9 @@
 {
   "name": "woaile-gzh-publisher",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "「我AI了」公众号 C2 发布器：Markdown → 主题 HTML，图片走微信 API，正文交浏览器粘贴",
+  "description": "「我AI了」公众号发布器：Markdown → 主题 HTML，图片走微信 API；正文按长度分流（短文纯 API 直推 / 长文含图骨架 + 人工分段粘贴）",
   "engines": {
     "node": ">=18.17"
   },

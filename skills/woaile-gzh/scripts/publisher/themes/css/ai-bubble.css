@@ -19,7 +19,7 @@
     background-color: #ffffff;
     color: rgb(63, 63, 63);
     font-family: Optima-Regular, Optima, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', Cambria, Cochin, Georgia, Times, 'Times New Roman', serif;
-    /* C2 发布正文固定走编辑器粘贴，微信会把最外层容器重写为 17px / 1.6；
+    /* 微信会把最外层容器重写为 17px / 1.6（API 存储与编辑器粘贴皆然）；
        主题基准对齐到同一数值，让转换预览与最终产出一致 */
     font-size: 17px;
     line-height: 1.6;
