@@ -70,6 +70,21 @@ export function resolveImagePath(imagePath, sourceFile) {
   return imagePath;
 }
 
+// 成稿第一行的 `# 标题` 只用来提取草稿标题：微信正文自带标题，主题又把 h1 设成 display:none，
+// 保留它只会白占上百字符的 2 万额度，并在草稿里留下一个看不见的块。标题一致时从正文剥掉。
+function stripTitleHeading(body, title) {
+  const normalizedTitle = String(title ?? "").replace(/\*\*/g, "").trim();
+  if (!normalizedTitle) return body;
+  const lines = body.split("\n");
+  const idx = lines.findIndex((line) => /^#\s+\S/.test(line));
+  if (idx < 0) return body;
+  const heading = lines[idx].replace(/^#\s+/, "").replace(/\*\*/g, "").trim();
+  if (heading !== normalizedTitle) return body;
+  lines.splice(idx, 1);
+  if (lines[idx] !== undefined && lines[idx].trim() === "") lines.splice(idx, 1);
+  return lines.join("\n");
+}
+
 export function parseMarkdown(filePath) {
   if (!fs.existsSync(filePath)) throw new Error(`文件不存在: ${filePath}`);
   const content = fs.readFileSync(filePath, "utf8");
@@ -83,8 +98,8 @@ export function parseMarkdown(filePath) {
     theme: frontmatter.theme ?? "ai-bubble",
   };
 
-  let body = bodyRaw;
-  const images = extractImages(bodyRaw);
+  let body = stripTitleHeading(bodyRaw, metadata.title);
+  const images = extractImages(body);
   for (const img of images) {
     if (img.is_local) {
       // 先把正文里的相对路径换成占位符，再解析真实路径

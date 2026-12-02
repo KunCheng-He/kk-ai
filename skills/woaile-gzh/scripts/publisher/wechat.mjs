@@ -21,6 +21,30 @@ function enrichErrmsg(errcode, errmsg) {
 
 const BASE_URL = "https://api.weixin.qq.com/cgi-bin";
 
+// 正文图走 media/uploadimg：只支持 png/jpg，单张 1MB 以内。
+// 封面走 material/add_material：png/jpg 均可，10MB 以内。
+// 这两个上限由微信规定，超限会在上传阶段才报错；而失败发生在部分图片已上传之后，
+// 按 skill 的「失败不自动重试」会留下重复素材，所以必须在任何上传之前先校验。
+export const BODY_IMAGE_MAX_BYTES = 1024 * 1024;
+export const COVER_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg"]);
+
+export function validateImageFile(filePath, kind = "body") {
+  const problems = [];
+  if (!fs.existsSync(filePath)) return [`文件不存在：${filePath}`];
+  const ext = path.extname(filePath).toLowerCase();
+  if (!ALLOWED_IMAGE_EXTS.has(ext)) {
+    problems.push(`格式不支持（只接收 png/jpg/jpeg）：${ext || "无扩展名"} ${filePath}`);
+  }
+  const size = fs.statSync(filePath).size;
+  const limit = kind === "cover" ? COVER_IMAGE_MAX_BYTES : BODY_IMAGE_MAX_BYTES;
+  if (size > limit) {
+    const name = kind === "cover" ? "封面（add_material）" : "正文图（uploadimg）";
+    problems.push(`${name}超过 ${Math.round(limit / 1048576)}MB 上限：${(size / 1048576).toFixed(2)}MB ${filePath}`);
+  }
+  return problems;
+}
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const CRITICAL_CHUNKS = new Set(["IHDR", "PLTE", "IDAT", "IEND"]);
 const MAX_CHUNK_SIZE = 50 * 1024 * 1024;
@@ -94,6 +118,8 @@ export class WechatAPI {
 
   // 正文图：media/uploadimg，返回可直接用于正文的 mmbiz URL，不占素材配额
   async uploadImage(filePath) {
+    const problems = validateImageFile(filePath, "body");
+    if (problems.length) throw new Error(problems.join("；"));
     const token = await this.getAccessToken();
     const [data, filename, mime] = readImage(filePath);
     const form = new FormData();
@@ -106,6 +132,8 @@ export class WechatAPI {
 
   // 永久素材：封面用，返回 thumb_media_id
   async uploadMaterial(filePath) {
+    const problems = validateImageFile(filePath, "cover");
+    if (problems.length) throw new Error(problems.join("；"));
     const token = await this.getAccessToken();
     const [data, filename, mime] = readImage(filePath);
     const form = new FormData();
@@ -133,6 +161,25 @@ export class WechatAPI {
     const result = await this._json(resp);
     if (result.errcode) throw new WechatAPIError(result.errcode, enrichErrmsg(result.errcode, result.errmsg || "创建草稿失败"));
     return { media_id: result.media_id };
+  }
+
+  // 复用已有草稿（draft/update 是整篇替换，没有 append 接口）。
+  // 重发失败时用它覆盖上一次留下的草稿，避免后台堆一串同标题草稿。
+  // 注意：manual-segments 场景下覆盖会把已粘贴的正文冲掉，只换成新骨架。
+  async updateDraft(mediaId, { title, content, thumb_media_id, author = "", digest = "", content_source_url = "", index = 0 }) {
+    const token = await this.getAccessToken();
+    const article = { title, content, thumb_media_id };
+    if (author) article.author = author;
+    if (digest) article.digest = digest;
+    if (content_source_url) article.content_source_url = content_source_url;
+    const resp = await this._request("POST", `${BASE_URL}/draft/update?access_token=${encodeURIComponent(token)}`, {
+      headers: { "Content-Type": "application/json" },
+      // 注意：draft/update 的 articles 是单个对象，不是 draft/add 那样的数组
+      body: JSON.stringify({ media_id: mediaId, index, articles: article }),
+    });
+    const result = await this._json(resp);
+    if (result.errcode) throw new WechatAPIError(result.errcode, enrichErrmsg(result.errcode, result.errmsg || "更新草稿失败"));
+    return { media_id: mediaId };
   }
 
   clearTokenCache() {
