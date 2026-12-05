@@ -957,4 +957,4 @@ fi
 if [ -n "$(echo "$LINKED_AGENTS" | tr -d ' \n')" ]; then
   printf '   ├─ agents: %s\n' "$(echo "$LINKED_AGENTS" | awk -F'|' 'NF && !seen[$0]++ { printf "%s ", $1 }')"
 fi
-printf '   └─ 下一步：cd %s\n' "$PROJECT"
+printf '   └─ 初始化到此完成，后续开发另行发起：cd %s\n' "$PROJECT"
