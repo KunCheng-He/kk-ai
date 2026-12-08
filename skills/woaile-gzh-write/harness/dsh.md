@@ -5,7 +5,7 @@
 ## 加载与派生
 
 - skill 由项目 `.dsh/skills/` 或用户级技能目录（`~/.dsh/skills/`）发现；触发词命中后主 Agent 加载本 skill。
-- 大纲/成稿/只读审查用 `subagent` 派生独立上下文。prompt 里给**账号级规范文件的绝对路径**（风格画像/负面清单/可读性规范/终审清单模板，位于 `$account_root`），要求先读再执行。**不复述规范正文进 prompt**——规范只在账号级文件维护，改规范走复盘技能＋用户确认。
+- 大纲/成稿/只读审查用 `subagent` 派生独立上下文。prompt 里给**账号级规范文件的绝对路径**（位于本 skill 目录 `account/` 下的风格画像/负面清单/可读性规范/终审清单模板），要求先读再执行。**不复述规范正文进 prompt**——规范只在 `account/` 维护，改规范走复盘技能＋用户确认。
 - 子代理不能向用户提问、不能再派生、无只读权限硬约束 → 三个关口与一切裁决用 `ask_user_question` 在主会话完成；只读靠 prompt 声明＋事后核对文件指纹。
 - 续接用 `send_message(agent, …)`；补采/补图一律续接原执行者，不新建（新建丢浏览器会话与登录态）。
 - 等子代理完成通知才进下一阶段，不轮询。
@@ -29,16 +29,17 @@ CLI 工具每个子代理都是新 shell：配环境步骤前置，不依赖上�
 
 1. 浏览器能力：发现→自检→判读（FAIL/N/A 不等于不可用，判不准做一次最小只读动作验证）。
 2. 生图能力：有无直接可调用的生图工具；没有 → 阶段4b/5 的非事实图交用户手动辅助。
-3. **代码渲染能力**：表格/代码块/公式/数据图表转图所需（ bundled Python＋Pillow 可用；matplotlib 等缺失时记录，按需装到临时区或交用户）。公式渲染不可用 → 停下交用户，不得用生图模型画公式。
-4. 发布器：node 可用＋`scripts/publisher/node_modules` 存在（缺失时按「发布」节装一次）。
+3. **图表与表格渲染能力**：数据表/代码块/公式/架构图转图所需（浏览器无头截图 HTML/CSS 可用；`mermaid` / `mmdc` 可用性）。公式渲染不可用 → 停下交用户，不得用生图模型画公式。
+4. 发布器：node 可用（优先通过 `load_workspace_dependencies` 获取当前会话的 Node 路径）＋`scripts/publisher/node_modules` 存在（缺失时按「发布」节装一次）。
 5. 凭证：`WOAILE_GZH_APPID`/`WOAILE_GZH_SECRET` 只记有无，不 echo 值。
 
 体检不设关口；不通过按判读降级并记录。
 
 ## 机械核对与指纹
 
+优先调用 `load_workspace_dependencies` 获取当前会话的 `NODE` 绝对路径（未提供时再回退到系统 `node`）：
+
 ```bash
-NODE="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
 "$NODE" "{skill绝对路径}/scripts/check.mjs" "{稿绝对路径}" [--facts "{作者事实}"]
 "$NODE" "{skill绝对路径}/scripts/check.mjs" "{稿绝对路径}" --hash
 ```
@@ -47,10 +48,10 @@ NODE="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
 
 ## 发布
 
-发布器在本 skill `scripts/publisher/`（自包含副本；依赖缺失时按下面注释装一次）。**优先 DSH 自带 node 绝对路径**，不依赖 PATH；每次 bash 是新 shell，NODE/PUB 同一条命令内重新解析：
+发布器在本 skill `scripts/publisher/`（自包含副本；依赖缺失时按下面注释装一次）。**优先使用 `load_workspace_dependencies` 返回的 Node 绝对路径**，不依赖硬编码目录或 PATH；每次 bash 是新 shell，NODE/PUB 同一条命令内重新解析：
 
 ```bash
-NODE="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
+# NODE 取自 load_workspace_dependencies（或回退 $(command -v node)）
 PUB="{skill绝对路径}/scripts/publisher"
 test -d "$PUB/node_modules" && echo "deps ok"   # 缺失时: cd "$PUB" && npm_config_cache="${TMPDIR:-/tmp}/npm-cache" npm install --no-audit --no-fund
 

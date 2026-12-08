@@ -1,0 +1,10 @@
+{
+  "id": "",
+  "slug": "",
+  "created_at": "",
+  "stage": "选题体检",
+  "stages_done": [],
+  "research": { "mode": null, "source_dir": null, "imported_at": null, "gaps": [] },
+  "hypothesis": null,
+  "notes": ""
+}

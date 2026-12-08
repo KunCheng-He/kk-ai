@@ -1,0 +1,215 @@
+[state session=uyqz tab=1664788033 ctx=c4 url="" title=""]
+@vom 1
+@view 1244x741
+@layers 1 focus=L1
+L1 page
+  RootWebArea "Manjaro Python版本降级所遇到的no module named ‘pacman_mirrors‘_pacman-mirrors: command not found-CSDN博客"
+    @e110 textbox "搜CSDN" [empty] placeholder="搜CSDN"
+    @e111 button "搜索"
+    @e112 link
+    @e113 link "会员中心" [ctx: 已登录 您有最高 ￥30 算力币待领取] [→ mall.csdn.net]
+    @e114 link "消息" [→ i.csdn.net]
+    @e115 link "创作" [→ mp.csdn.net]
+    @e210 button "关闭"
+    @e211 button "已登录"
+    @e212 button "您有最高 ￥30 算力币待领取"
+    img
+    @e116 link "CSDN首页" [→ www.csdn.net]
+    complementary
+      @e117 link "CSDN首页" [→ www.csdn.net]
+      @e118 link "首页" [→ www.csdn.net]
+      @e119 link "博客"
+      @e120 link "下载" [→ download.csdn.net]
+      @e121 link "学习" [→ edu.csdn.net]
+      @e122 link "社区" [→ devpress.csdn.net]
+      @e123 link "模型市场" [→ ai.csdn.net]
+      @e124 link "AI搜索" [→ ai.csdn.net]
+      @e125 link "AtomGit" [→ link.csdn.net]
+      @e126 link "InsCode" [→ agent.inscode.net]
+      @e127 link "技术会议" [→ summit.csdn.net]
+      @e128 link "墨衍 MoGrow" [→ mp.csdn.net]
+      @e129 link "收藏" [→ www.csdn.net]
+      @e130 link "历史" [→ www.csdn.net]
+      @e131 link "会员中心" [→ mall.csdn.net]
+      @e132 link "创作中心" [→ mp.csdn.net]
+    main "Manjaro Python版本降级所遇到的no module named ‘pacman_mirrors‘ · 码龄8年 · 公开 原创 · 2021-04-04 10:16:28 · 1.8k 阅读 前言 我用的Manjaro默认的Python版本一直都是最新的，默认就是3.9（2021.04最新），但是我在做机器学习时需要tensorflow，但我发现这个包暂时只能支持到python3.8，这就很难受了，所以我就想对Python进行降级，有的时候python太新了，一些"
+      heading "Manjaro Python版本降级所遇到的no module named ‘pacman_mirrors‘"
+      @e133 link "坤城~byack 坤城~byack 博客等级"
+      @e134 link "墨衍会员 · AI 创作全网分发" [→ mp.csdn.net] [has-submenu]
+      StaticText "·"
+      StaticText "码龄8年"
+      StaticText "·"
+      StaticText "公开"
+      @e135 link "· 编辑" [→ editor.csdn.net]
+      StaticText "原创"
+      StaticText "·"
+      StaticText "2021-04-04 10:16:28"
+      StaticText "·"
+      StaticText "1.8k 阅读"
+      @e136 link "AI 写同款 · 数据监测 ›" [→ mp.csdn.net]
+      @e137 link "Manjaro 软件源及软件管理相关操作【pacman、pacman-mirrors】整理 前言 好多天没折腾那些流行的 Linux 发行版了，今天抽了点时间体验了一下distrowatch 上排名第一的Manjaro，尝试了几个不同桌面环境的版本，总体来说颜值跟性能都是不错的，加上依靠 Arch 的最丰富软件源，比较适合追求体验最新开源软件的 Linux 爱好者使用。详细的体验心得，等体验一段时间之后再做评论。下面就列一下在Manjaro 下必须掌握的基本技能【貌似是上手每一个... 阅读详情 >"
+      article "前言 我用的Manjaro默认的Python版本一直都是最新的，默认就是3.9（2021.04最新），但是我在做机器学习时需要tensorflow，但我发现这个包暂时只能支持到python3.8，这就很难受了，所以我就想对Python进行降级，有的时候python太新了，一些模块还没有支持到位，捣鼓比较麻烦，我就像彻底将系统默认的python版本改为python3.7，然后在我更新系统时出现了 no module named ‘pacman_mirrors’ 的问题。 解决方"
+        heading "前言"
+        blockquote "我用的Manjaro默认的Python版本一直都是最新的，默认就是3.9（2021.04最新），但是我在做机器学习时需要tensorflow，但我发现这个包暂时只能支持到python3.8，这就很难受了，所以我就想对Python进行降级，有的时候python太新了，一些模块还没有支持到位，捣鼓比较麻烦，我就像彻底将系统默认的python版本改为python3.7，然后在我更新系统时出现了 no module named ‘pacman_mirrors’ 的问题。"
+          paragraph "我用的Manjaro默认的Python版本一直都是最新的，默认就是3.9（2021.04最新），但是我在做机器学习时需要tensorflow，但我发现这个包暂时只能支持到python3.8，这就很难受了，所以我就想对Python进行降级，有的时候python太新了，一些模块还没有支持到位，捣鼓比较麻烦，我就像彻底将系统默认的python版本改为python3.7，然后在我更新系统时出现了 no module named ‘pacman_mirrors’ 的问题。"
+        heading "解决方案"
+        paragraph "我是manjaro系统，python默认3.9版本"
+        list "找到python3.9环境中的pacman-mirrors包的路径，这里我的路径如下："
+          listitem "找到python3.9环境中的pacman-mirrors包的路径，这里我的路径如下："
+            ListMarker "•"
+        @e138 button "/usr/lib/python3.9/site-packages/pacman_mirrors"
+        @e139 button "领2年VIP" [ctx: shell 复制]
+        StaticText "shell"
+        @e140 button "复制" [ctx: shell 复制]
+          @e141 button "复制" [ctx: shell 复制]
+        list "1"
+          listitem "1"
+        list "我新安装的python3.7的路径如下："
+          listitem "我新安装的python3.7的路径如下："
+            ListMarker "•"
+        @e142 button "/usr/lib/python3.7"
+        @e143 button "领2年VIP" [ctx: shell 复制]
+        StaticText "shell"
+        @e144 button "复制" [ctx: shell 复制]
+          @e145 button "复制" [ctx: shell 复制]
+        list "1"
+          listitem "1"
+        list "移动pacman_mirrors包到python3.7的包路径下"
+          listitem "移动pacman_mirrors包到python3.7的包路径下"
+            ListMarker "•"
+        @e146 button "sudo cp -r /usr/lib/python3.9/site-packages/pacman_mirrors /usr/lib/python3.7/site-packages/"
+        @e147 button "领2年VIP" [ctx: shelll 复制]
+        StaticText "shelll"
+        @e148 button "复制" [ctx: shelll 复制]
+          @e149 button "复制" [ctx: shelll 复制]
+        list "1"
+          listitem "1"
+        blockquote "在执行就成功了，可能会提醒 ModuleNotFoundError: No module named ‘requests’ ，这是我python3.7的环境没有这个包导致的，所以 pip install requests 就解决了。解决过程如下，仅记录"
+          paragraph "在执行就成功了，可能会提醒 ModuleNotFoundError: No module named ‘requests’ ，这是我python3.7的环境没有这个包导致的，所以 pip install requests 就解决了。解决过程如下，仅记录"
+            strong "ModuleNotFoundError: No module named ‘requests’"
+            strong "pip install requests"
+            StaticText "在执行就成功了，可能会提醒"
+            StaticText "，这是我python3.7的环境没有这个包导致的，所以"
+            StaticText "就解决了。解决过程如下，仅记录"
+        heading "解决过程"
+        paragraph "这个报错明显就是缺python依赖包所导致的，所以最基本的操作就是 pip"
+          @e150 button "pip" [ctx: 这个报错明显就是缺python依赖包所导致的，所以最基本的操作就是]
+            @e151 button "pip" [ctx: 这个报错明显就是缺python依赖包所导致的，所以最基本的操作就是]
+          StaticText "这个报错明显就是缺python依赖包所导致的，所以最基本的操作就是"
+          StaticText "pip"
+        @e152 button "pip install pacman_mirrors"
+        @e153 button "领2年VIP" [ctx: shell 复制]
+        StaticText "shell"
+        @e154 button "复制" [ctx: shell 复制]
+          @e155 button "复制" [ctx: shell 复制]
+        list "1"
+          listitem "1"
+        paragraph "执行完pip却找不到这个包，我使用的是pip源是清华的源，我又去 https://pypi.org 网站搜索包，结果如下图："
+        image "pacman-mirrors"
+        paragraph "还是没有这个包，查看系统命令 pacman -mirrors路径"
+          @e156 button "pacman"
+          StaticText "还是没有这个包，查看系统命令"
+          StaticText "pacman"
+          StaticText "-mirrors路径"
+        @e157 button "/usr/bin/pacman-mirrors"
+        @e158 button "领2年VIP" [ctx: shell 复制]
+        StaticText "shell"
+        @e159 button "复制" [ctx: shell 复制]
+          @e160 button "复制" [ctx: shell 复制]
+        list "1"
+          listitem "1"
+        paragraph "查看这个文件，系统使用的是python执行这个命令，而这个python命令已经被我软连接到 python3.7 上了， python3 .7没有需要的包，所以出问题，和之前想的一样，这里可能将这个文件的执行改为 /usr/bin/python3.9 可能就可以了，这个我没尝试，所幸3.9环境中的这个包放到3.7里依然可以运行，所以解决方法如上所述。对了，pip版本和默认 python版本 匹配很重要，谨记。"
+          @e161 button "python3.7"
+          @e162 button "python3"
+          strong "/usr/bin/python3.9"
+          @e163 button "python版本"
+          StaticText "查看这个文件，系统使用的是python执行这个命令，而这个python命令已经被我软连接到"
+          StaticText "python3.7"
+          StaticText "上了，"
+          StaticText ".7没有需要的包，所以出问题，和之前想的一样，这里可能将这个文件的执行改为"
+          StaticText "可能就可以了，这个我没尝试，所幸3.9环境中的这个包放到3.7里依然可以运行，所以解决方法如上所述。对了，pip版本和默认"
+          StaticText "python版本"
+          StaticText "匹配很重要，谨记。"
+      StaticText "收录于"
+      StaticText "："
+      @e164 button "Python" [ctx: Python Linux]
+        @e165 button "Python" [ctx: Python Linux]
+      @e166 button "Linux" [ctx: Python Linux]
+        @e167 button "Linux" [ctx: Python Linux]
+      StaticText "标签"
+      StaticText "："
+      @e168 link "#python" [→ so.csdn.net]
+      @e169 link "#linux" [→ so.csdn.net]
+      @e170 link "CC 4.0 BY-SA" [→ creativecommons.org]
+      StaticText "版权声明：本文为博主原创文章，遵循"
+      StaticText "版权协议，转载请附上原文出处链接和本声明。"
+      @e171 link "因为manjaro系统更新而导致的python版本混乱问题 问题描述 sudo pacman -Syyu 系统更新后，原本的系统python从3.7升级到了3.8,导致很多原本用python3.7创建的虚拟环境和3.7构建的youcomplete等无法使用, 解决方法 使用pyenv和pyenv-virtualenv来管理python版本，不使用系统python创建虚拟环境，改而使用pyenv下载的python创建虚拟环境 下载pyenv和pyenv-v... 阅读详情 >"
+      heading "相关推荐"
+      @e172 button "换一换"
+      @e173 link "pytest-bdd封装 简介 pytestbdd主要是用于代码封装 代码封装的好处： 1、提升代码复用率 2、提示测试效率 手工测试–使用框架0代码 流程+数据驱动 产品经理这样的不懂测试的人员–流程驱动 自动化测试–数据驱动 pytest-bdd:流程驱动封装 行为驱动–敏捷开发模式，消除开发/测试对需要了解的歧义 使用方式： 描述需求/用户场景 Feature（需求） Scenario（场景） Given（假设） When（操作步骤） Then（验证，清除） #新建feature 文件之前 需要提取安装支持featrue文. liao_11的博客 2736"
+      @e174 link "manjaro更换国内源遇到的糟心事 [日积月累计划] manjaro更换国内源遇到的糟心事 背景 最近入手了一台十分廉价的x5-z8350迷你小电脑，带触摸屏的那种。自带的win10有些恶意修改。就决定重装系统。现状了ubuntu，没问题。忽然心血来潮想尝试一下manjaro。基本上都很顺利。（除了遇到一次电源适配器质量很差导致的意外关机。） 然而今天遇到了一次糟糕的事情，pacman -Syy一直更新不了。我就想重新装一下国内源。结果遇到了问题。 诡异的问题 因为对manjaro还不太熟悉。更新的时候自然要寻找各种命令： sudo pacman-mirror watershade2010的专栏 1411"
+      @e175 link "PSIM+PIL+CCS三剑客：手把手教你搞定DSP28335的软硬件联合调试 本文详细介绍了如何利用PSIM、PIL与CCS三款工具，实现DSP28335的软硬件联合调试。通过搭建兼容环境、从PSIM仿真生成PIL代码，再到实战联合调试与问题诊断，手把手指导开发者构建从虚拟模型到实际硬件的完整验证闭环，有效提升电力电子与电机驱动等领域的开发效率与可靠性。 weixin_29183637的博客 193"
+      @e176 link "Ubuntu 16.04.6输入sudo pacman -Syu后 sudo :pacmna：找不到命令 请注意，在Ubuntu中使用的是apt命令而不是pacman。因此，你遇到的错误信息\"sudo: pacman: command not found\"是因为在Ubuntu上没有安装pacman包管理器。在Ubuntu中，使用的是apt包管理器而不是pacman。用于更新软件包列表，第二个命令。用于安装可用的软件包更新。 breezeodfb的博客 3588"
+      @e177 link "对称加密和非对称加密、公钥和私钥、单向认证和双向认证、数字签名、数字证书、根证书 文章目录1. 什么是公钥和私钥？2. 加密算法2.1 对称加密2.2 非对称加密2.2.1 非对称加密的重要性质2.2.2 非对称加密算法应用2.2.2.1 应用1 加密通信2.2.2.1.1 单向认证和双向认证2.2.2.1 应用2 数字签名3. 数字签名3.1 数字签名用法演示3.2 数字签名存在问题4. 数字证书(Digital Certificate)4.1 创建数字证书4.1.1 举例，CA如何给我们签发一个有效证书： 1. 什么是公钥和私钥？ 摘自《什么是公钥和私钥？》 公钥（Public Ke m0_45406092的博客 1万+"
+      StaticText "上一篇："
+      @e178 link "数据库系统概论基础篇"
+      StaticText "下一篇："
+      @e179 link "电脑浏览器怎么选"
+    image "目录"
+    paragraph "目录"
+    @e180 button "点赞"
+      @e181 button "0" [ctx: 点赞]
+    image "评论"
+    @e182 button "0" [ctx: 评论]
+    @e183 button "收藏" [ctx: 目录 0 0]
+    @e184 button "分享"
+    @e185 button "举报 导出PDF"
+    complementary "Google Alt+1 Bing Alt+2 百度 Alt+3 Kimi Alt+4 Felo Alt+5 Metaso Alt+6 豆包 Alt+7 ChatGPT Alt+8 Grok Alt+9"
+      list "Google Alt+1 Bing Alt+2 百度 Alt+3 Kimi Alt+4 Felo Alt+5 Metaso Alt+6 豆包 Alt+7 ChatGPT Alt+8 Grok Alt+9"
+        listitem "Google Alt+1"
+          image "Google"
+          @e186 button "Google Alt+1"
+            @e187 button "Alt+1"
+        listitem "Bing Alt+2" [selected:class]
+          image "Bing"
+          @e188 button "Bing Alt+2"
+            @e189 button "Alt+2"
+        listitem "百度 Alt+3"
+          image "Baidu"
+          @e190 button "百度 Alt+3"
+            @e191 button "Alt+3"
+        listitem "Kimi Alt+4"
+          image "Kimi"
+          @e192 button "Kimi Alt+4"
+            @e193 button "Alt+4"
+        listitem "Felo Alt+5"
+          image "Felo"
+          @e194 button "Felo Alt+5"
+            @e195 button "Alt+5"
+        listitem "Metaso Alt+6"
+          image "Metaso"
+          @e196 button "Metaso Alt+6"
+            @e197 button "Alt+6"
+        listitem "豆包 Alt+7"
+          image "Doubao"
+          @e198 button "豆包 Alt+7"
+            @e199 button "Alt+7"
+        listitem "ChatGPT Alt+8"
+          image "ChatGPT"
+          @e200 button "ChatGPT Alt+8"
+            @e201 button "Alt+8"
+        listitem "Grok Alt+9"
+          image "Grok"
+          @e202 button "Grok Alt+9"
+            @e203 button "Alt+9"
+      list
+        listitem
+          @e204 link "favicon 哔哩哔哩 (゜-゜)つロ 干杯~-bilibili" [→ www.bilibili.com]
+        listitem
+          @e205 link "favicon YouTube" [→ www.youtube.com]
+        listitem
+          @e206 link "favicon QQ邮箱" [→ mail.qq.com]
+        listitem
+          @e207 link "favicon 微信公众号" [→ mp.weixin.qq.com]
+    @e208 button "Notifications"
+    @e209 button "Notifications"
