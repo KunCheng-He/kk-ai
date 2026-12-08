@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// woaile-gzh-write 机械核对器 v2.0（去 AI 味 + 移动端完读率引擎）
+// woaile-gzh-write 机械核对器 v3.0（零 AI 味 + 反剧场雕琢腔 + 移动端完读率引擎）
 // 升级要点：
-// 1. 废除旧版“≥5句叙述段占比<25%即HARD”与“强塞emoji/口语词”的逆向规则；
-// 2. 改为移动端完读率节奏检测：严查视觉墙（>140字）、连续长段、开头预告、结尾复述；
-// 3. 大幅强化 AI 味词级与结构级检测（翻译腔、宏大空话、高频不是而是/不仅而且、过度加粗等）。
+// 1. 新增“电报体碎句连发”严查（单段≥5个≤10字短句 或 全文≥3段疑似电报体 → HARD）；
+// 2. 新增“伪老手/剧场雕琢腔”高危模式提示（如“卡的从来不是”“真正…从来不是”等）；
+// 3. 统一加粗上限为 ≤3 处，「不是A，而是B」≥2 处即 HARD，彻底消除与负面清单的冲突；
+// 4. 保留移动端呼吸感检查（>140字WARN、>180字HARD、连续长段、开头预告、结尾复述）。
 // 输出只有命中项/行号/计数，不含正文。退出码：有硬伤=1，否则=0。
 // 用法: node check.mjs <稿.md> [--facts <作者事实.md>] [--embedded] [--hash]
 import { readFileSync, existsSync } from 'node:fs';
@@ -47,16 +48,19 @@ lines.forEach((l, i) => {
   for (const w of bannedHard) if (l.includes(w)) H(i + 1, `AI味禁词「${w}」→ 直接删除或换大白话`);
   for (const w of aiWarnWords) if (l.includes(w)) W(i + 1, `AI味/油腻词「${w}」→ 建议替换或删掉`);
   if (/随着.{0,16}的不断发展|随着.{0,16}的飞速发展/.test(l)) H(i + 1, 'AI味禁句式「随着…的发展」→ 直接进具体处境');
-  if (/不是[^，。]{1,24}，而是/.test(l)) {
+  if (/(?:从来)?不是[^，。]{1,24}，而是/.test(l)) {
     notButCount++;
-    W(i + 1, `「不是A，而是B」第${notButCount}处 → 做删除测试，全文建议≤1处`);
+    W(i + 1, `「不是A，而是B」第${notButCount}处 → 做删除测试，全文最多保留1处`);
   }
   if (/不仅[^，。]{1,24}，而且|不仅[^，。]{1,24}，更/.test(l)) {
     notOnlyButAlsoCount++;
     W(i + 1, `「不仅…而且/更…」第${notOnlyButAlsoCount}处 → 打碎工整感，直接说重点`);
   }
+  if (/真正(?:决定|卡住|重要|值钱|可怕)的(?:从来)?不是/.test(l)) {
+    W(i + 1, '疑似「伪老手金句雕琢腔」→ 改成平实大白话直接说结论');
+  }
 });
-if (notButCount >= 3) H(0, `「不是A，而是B」出现 ${notButCount} 次（≥3次为典型AI腔，必须削减至≤1次）`);
+if (notButCount >= 2) H(0, `「不是A，而是B」出现 ${notButCount} 次（≥2次显AI腔，必须削减至≤1次）`);
 if (notOnlyButAlsoCount >= 3) H(0, `「不仅…而且/更…」出现 ${notOnlyButAlsoCount} 次（≥3次为典型AI腔，必须改写）`);
 
 // ---- 2. 结构解析：段落 / 节 / 小标题 ----
@@ -85,18 +89,23 @@ if (cur) blocks.push(cur);
 const paras = blocks.filter(b => b.kind === 'p');
 const sentCount = t => (t.match(/[。！？；…]/g) || []).length;
 
-// ---- 3. 移动端完读率节奏检查（短段呼吸感 + 严禁文字墙）----
+// ---- 3. 移动端完读率节奏 & 电报体检查 ----
 let longStreak = 0;
 let shortParas = 0;
+let telegraphParas = 0;
 paras.forEach(p => {
   const n = p.text.replace(/\s/g, '').length;
   const s = sentCount(p.text);
-  // 检测电报体碎句连发（单段内 ≥4 个 ≤10字的极短句）
-  const shortSents = p.text.split(/[。！？；]/).filter(x => x.trim().length > 0 && x.trim().length <= 10);
-  if (shortSents.length >= 4) {
-    W(p.startLine, `疑似电报体碎句连发（单段含 ${shortSents.length} 个≤10字短句）→ 合并为自然连贯的口语长短句`);
+  // 检测电报体碎句连发（单段内 ≥4 个 ≤15字的极短句）
+  const shortSents = p.text.split(/[。！？；]/).filter(x => x.trim().length > 0 && x.trim().length <= 15);
+  if (shortSents.length >= 5) {
+    telegraphParas++;
+    H(p.startLine, `严重电报体碎句连发（单段含 ${shortSents.length} 个≤15字短句）→ 合并为自然连贯的口语长短句`);
+  } else if (shortSents.length >= 4) {
+    telegraphParas++;
+    W(p.startLine, `疑似电报体碎句连发（单段含 ${shortSents.length} 个≤15字短句）→ 合并为自然连贯的口语长短句`);
   }
-  if (n <= 90 && s <= 3) shortParas++;
+  if (n <= 100 && s <= 3) shortParas++;
   if (n > 180) {
     H(p.startLine, `段落 ${n} 字 > 180（移动端严重视觉墙，必拆段）`);
     longStreak++;
@@ -108,13 +117,16 @@ paras.forEach(p => {
   }
   if (longStreak >= 3) W(p.startLine, '连续 3 段以上偏长，移动端易跳出，建议插入短句/表/图打破节奏');
 });
+if (telegraphParas >= 3) {
+  H(0, `全文 ${telegraphParas} 段出现电报体碎句连发（典型“AI装老手”机械感，必须整体改顺）`);
+}
 const shortRatio = paras.length ? (shortParas / paras.length) * 100 : 0;
-I(0, `段落 ${paras.length}，清爽短段(≤90字且≤3句) ${shortParas}（${shortRatio.toFixed(0)}%）`);
+I(0, `段落 ${paras.length}，清爽短段(≤100字且≤3句) ${shortParas}（${shortRatio.toFixed(0)}%）`);
 
 // ---- 4. 克制加粗（防 AI 金句成瘾）----
 const bolds = text.match(/\*\*[^*\n]+\*\*/g) || [];
-if (bolds.length > 4) H(0, `加粗 ${bolds.length} 处 > 4（满屏加粗显 AI 味，请克制在 ≤4 处）`);
-else I(0, `加粗计数 ${bolds.length}/4`);
+if (bolds.length > 3) H(0, `加粗 ${bolds.length} 处 > 3（满屏加粗显 AI 味，请克制在 0~3 处）`);
+else I(0, `加粗计数 ${bolds.length}/3`);
 
 // ---- 5. 跨节句框复用 & 说明书式小标题检查 ----
 const frameMap = new Map();
@@ -135,7 +147,7 @@ if (numberedHeadings.length >= 6) {
 // ---- 6. 黄金开头与结尾防 AI 复述 ----
 if (paras.length) {
   if (/本文将|接下来将|下面将|我们会从|首先来看|今天这篇文章.*包括|前言[：:]/.test(paras[0].text)) {
-    W(paras[0].startLine, '开头寒暄/目录预告嫌疑 → 黄金前3屏应直接进处境/反常识结论/算账');
+    W(paras[0].startLine, '开头寒暄/目录预告嫌疑 → 黄金前3屏应直接进读者处境/反常识结论/算账');
   }
   const last = paras[paras.length - 1].text;
   if (/综上|总结一下|回顾一下|以上就是|总而言之/.test(last)) {
@@ -173,7 +185,7 @@ const chars = text.replace(/\s/g, '').length;
 I(0, `非空白字符 ${chars}`);
 
 // ---- 输出 ----
-console.log(`== check.mjs v2.0 ${embedded ? '[embedded]' : '[draft]'} ==`);
+console.log(`== check.mjs v3.0 ${embedded ? '[embedded]' : '[draft]'} ==`);
 console.log(`硬伤 ${hard.length} / 警告 ${warn.length} / 信息 ${info.length}`);
 hard.forEach(x => console.log('HARD ' + x));
 warn.forEach(x => console.log('WARN ' + x));
