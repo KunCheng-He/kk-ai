@@ -5,7 +5,7 @@ description: |
   用户选定选题后执行：初始化与爆款切口体检 → 调研验收（外包）→ 爆款大纲与完读率设计（人工确认）→ 双工序成稿（4a 扎实初稿 → 4b 独立去 AI 味与完读率精修＋词性审查 + check.mjs 体检）→ 配图（形象锚定风格随题）→ 嵌入与终审 → 发布（publisher 分流）。
   触发关键词：写公众号、发公众号、写一篇推文、我AI了写稿、公众号文章。
   仅适用于「我AI了」账号，不用于其他公众号；复盘用配套技能 woaile-gzh-review。
-version: 2.2.0
+version: 2.2.1
 ---
 
 # 「我AI了」爆款写作工作流
@@ -31,7 +31,7 @@ version: 2.2.0
 |---|---|---|
 | `references/viral-and-retention.md` | 爆款三要素、5类标题模型、黄金前3屏、完读率滑梯、移动端呼吸感 | 阶段1、大纲、初稿、精修、审查 |
 | `references/anti-ai-voice.md` | 去 AI 味 8 大病灶切除、真人老手 6 标准、4 步手术流程 | 初稿、精修（核心）、审查 |
-| `references/chinese-pos-expression-audit/SKILL.md` | 中文词性表达审查（内化自 chinese-pos-expression-audit）：主谓动宾、修饰范围、搭配、比喻与句间关系；按疑点回查同目录 `references/` 六课 | 4b |
+| `references/word-class-audit/method.md` | 中文词性表达审查（内化自 chinese-pos-expression-audit）：主谓动宾、修饰范围、搭配、比喻与句间关系；按疑点回查同目录六课 | 4b |
 
 ### B. 账号级文件（相对本 skill 目录 `account/`，只消费不修改）
 | 文件（相对本 skill 目录） | 用途 | 谁读 |
@@ -142,14 +142,14 @@ version: 2.2.0
 - 产出：`03-草稿/v1-raw.md`＋事实论断溯源表。只返回路径/字数/摘要，不回流全文。
 
 ### 4b 独立去 AI 味与完读率精修＋词性审查（Humanizer & Retention Pass）
-派**另一个全新**子代理（指令类型 humanize），输入：`03-草稿/v1-raw.md`、冻结大纲、`references/anti-ai-voice.md`（核心手术刀）、`references/viral-and-retention.md`、`references/chinese-pos-expression-audit/SKILL.md`（词性审查，按需回查同目录 `references/` 六课）、风格画像、负面清单、`作者事实.md`（有则给）。
+派**另一个全新**子代理（指令类型 humanize），输入：`03-草稿/v1-raw.md`、冻结大纲、`references/anti-ai-voice.md`（核心手术刀）、`references/viral-and-retention.md`、`references/word-class-audit/method.md`（词性审查，按需回查同目录六课）、风格画像、负面清单、`作者事实.md`（有则给）。
 - **核心任务**：严格执行 `anti-ai-voice.md` 的 5 步手术流程与 `viral-and-retention.md` 的完读率规范：
   1. **第一刀（最高优）**：彻底切除新型 AI 味——**AI 装老手/文艺雕琢腔/金句强迫症**与**电报体碎句连发**，还原成平视、朴实、像跟同行聊天一样自然连贯的大白话。
   2. **第二刀**：切除传统 AI 味 8 大病灶（宏大空话、翻译腔连接词、工整排比三段论、泛滥的“不是A而是B”、两端骑墙、空泛形容词、段尾强行升华、油腻假口语）。
   3. 打磨黄金前 3 屏与每节向下牵引，把任何残余的“说明书感”或“作者自嗨独白”改成服务读者处境的滑梯节奏。
   4. 重塑移动端呼吸感：1~3 句（30~100 字）短段为主、句内连贯、严禁 >180 字文字墙、极度克制加粗（0~3 处，不强求）。
   5. **读者硬货与事实红线**：核查正文是否实打实讲透了 **≥2 样读者能直接拿走的硬货**（对比表/算账/迁移指南/可复制模板/避坑清单，严禁藏进配图一笔带过）；精修只改表达、节奏与叙事张力，**绝不篡改数字、绝不编造未在事实表中的个人经历**。
-  6. **词性审查收尾（4b 内完成，不另加工序）**：按 `references/chinese-pos-expression-audit/SKILL.md` 对精修后的稿子逐句审主谓动宾、修饰范围、搭配、比喻与句间关系，只处理可能让读者误解词义关系的问题，按原意做最小改动；缺上下文不能判断的，保留原文并在日志中列出。整体判断、问题与改动记入精修手术日志。事实、数字、结构、立场、标题、火力一律不动；与风格画像、`anti-ai-voice.md`、完读节奏冲突时，以账号规范与上面 1–5 条为准。该检查不替代去 AI 味与完读率精修，也不另出整合改稿。
+  6. **词性审查收尾（4b 内完成，不另加工序）**：按 `references/word-class-audit/method.md` 对精修后的稿子逐句审主谓动宾、修饰范围、搭配、比喻与句间关系，只处理可能让读者误解词义关系的问题，按原意做最小改动；缺上下文不能判断的，保留原文并在日志中列出。整体判断、问题与改动记入精修手术日志。事实、数字、结构、立场、标题、火力一律不动；与风格画像、`anti-ai-voice.md`、完读节奏冲突时，以账号规范与上面 1–5 条为准。该检查不替代去 AI 味与完读率精修，也不另出整合改稿。
 - 产出：`03-草稿/v1.md`（交付给用户审阅的正式初版）＋精修手术日志（记录切除了哪些传统/新型 AI 味病灶、优化了哪些完读卡点、正文保留了哪几样读者硬货；并记录词性审查的整体判断、问题与最小改法）。
 
 ### 机械核对（不读全文）
@@ -229,7 +229,7 @@ version: 2.2.0
 |---|---|
 | `references/viral-and-retention.md` | 阶段 1/3/4/6：爆款引擎与完读率工程 |
 | `references/anti-ai-voice.md` | 阶段 4/6：去 AI 味手术刀指南 |
-| `references/chinese-pos-expression-audit/SKILL.md` | 阶段 4b 收尾：词性审查（六课在邻接 `references/`） |
+| `references/word-class-audit/method.md` | 阶段 4b 收尾：词性审查（六课在同目录） |
 | `harness/dsh.md` | 开跑前一次：派活/体检/发布命令 |
 | `references/research-contract.md` | 阶段 2 |
 | `references/publishing.md` | 阶段 7：通道判据/粘贴/降级 |
