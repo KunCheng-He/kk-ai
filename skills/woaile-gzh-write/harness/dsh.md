@@ -4,7 +4,7 @@
 
 ## 加载与派生
 
-- skill 由项目 `.dsh/skills/` 或用户级技能目录（`~/.dsh/skills/`）发现；触发词命中后主 Agent 加载本 skill。
+- skill 由项目 `.dsh/skills/`、`.agents/skills/` 或用户级技能目录（`~/.dsh/skills/`、`~/.agents/skills/`）发现；触发词命中后主 Agent 加载本 skill。
 - 大纲/成稿/只读审查用 `subagent` 派生独立上下文。prompt 里给**账号级规范文件的绝对路径**（位于本 skill 目录 `account/` 下的风格画像/负面清单/可读性规范/终审清单模板），要求先读再执行。**不复述规范正文进 prompt**——规范只在 `account/` 维护，改规范走复盘技能＋用户确认。
 - 子代理不能向用户提问、不能再派生、无只读权限硬约束 → 三个关口与一切裁决用 `ask_user_question` 在主会话完成；只读靠 prompt 声明＋事后核对文件指纹。
 - 续接用 `send_message(agent, …)`；补采/补图一律续接原执行者，不新建（新建丢浏览器会话与登录态）。
