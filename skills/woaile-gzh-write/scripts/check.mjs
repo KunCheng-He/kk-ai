@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// woaile-gzh-write 机械核对器 v3.0（零 AI 味 + 反剧场雕琢腔 + 移动端完读率引擎）
+// woaile-gzh-write 机械核对器 v3.1（零 AI 味 + 反剧场雕琢腔 + 移动端完读率引擎）
 // 升级要点：
 // 1. 新增“电报体碎句连发”严查（单段≥5个≤10字短句 或 全文≥3段疑似电报体 → HARD）；
 // 2. 新增“伪老手/剧场雕琢腔”高危模式提示（如“卡的从来不是”“真正…从来不是”等）；
 // 3. 统一加粗上限为 ≤3 处，「不是A，而是B」≥2 处即 HARD，彻底消除与负面清单的冲突；
 // 4. 保留移动端呼吸感检查（>140字WARN、>180字HARD、连续长段、开头预告、结尾复述）。
+// 5. 新增 emoji 适量提示（0 处 / 过量 / 单段堆砌 → WARN；来自 2026-12-16 kk 口径）。
 // 输出只有命中项/行号/计数，不含正文。退出码：有硬伤=1，否则=0。
 // 用法: node check.mjs <稿.md> [--facts <作者事实.md>] [--embedded] [--hash]
 import { readFileSync, existsSync } from 'node:fs';
@@ -128,6 +129,17 @@ const bolds = text.match(/\*\*[^*\n]+\*\*/g) || [];
 if (bolds.length > 3) H(0, `加粗 ${bolds.length} 处 > 3（满屏加粗显 AI 味，请克制在 0~3 处）`);
 else I(0, `加粗计数 ${bolds.length}/3`);
 
+// ---- 4b. Emoji 观感（2026-12-16 新增；只提示，不参与硬伤）----
+const emojiRe = /\p{Extended_Pictographic}/gu;
+const emojiCount = (text.match(emojiRe) || []).length;
+const emojiOverPara = paras
+  .map(p => ({ ...p, n: (p.text.match(emojiRe) || []).length }))
+  .filter(p => p.n >= 4);
+if (emojiCount === 0) W(0, 'emoji 0 处 → 按风格画像适量用 3~8 处语义路标（❓✅❌⚠️ 等），给手机屏加呼吸点');
+else if (emojiCount > 15) W(0, `emoji ${emojiCount} 处偏多 → 留 3~8 处，别堆成装饰`);
+else I(0, `emoji ${emojiCount} 处`);
+if (emojiOverPara.length) W(emojiOverPara[0].startLine, `单段 emoji ${emojiOverPara[0].n} 个（≥4）→ 一段最多 1~2 个`);
+
 // ---- 5. 跨节句框复用 & 说明书式小标题检查 ----
 const frameMap = new Map();
 paras.forEach(p => {
@@ -185,7 +197,7 @@ const chars = text.replace(/\s/g, '').length;
 I(0, `非空白字符 ${chars}`);
 
 // ---- 输出 ----
-console.log(`== check.mjs v3.0 ${embedded ? '[embedded]' : '[draft]'} ==`);
+console.log(`== check.mjs v3.1 ${embedded ? '[embedded]' : '[draft]'} ==`);
 console.log(`硬伤 ${hard.length} / 警告 ${warn.length} / 信息 ${info.length}`);
 hard.forEach(x => console.log('HARD ' + x));
 warn.forEach(x => console.log('WARN ' + x));
