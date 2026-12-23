@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// woaile-gzh-write 机械核对器 v3.1（零 AI 味 + 反剧场雕琢腔 + 移动端完读率引擎）
+// woaile-gzh-write 机械核对器 v3.2（零 AI 味 + 反剧场雕琢腔 + 移动端完读率引擎）
 // 升级要点：
 // 1. 新增“电报体碎句连发”严查（单段≥5个≤10字短句 或 全文≥3段疑似电报体 → HARD）；
 // 2. 新增“伪老手/剧场雕琢腔”高危模式提示（如“卡的从来不是”“真正…从来不是”等）；
 // 3. 统一加粗上限为 ≤3 处，「不是A，而是B」≥2 处即 HARD，彻底消除与负面清单的冲突；
 // 4. 保留移动端呼吸感检查（>140字WARN、>180字HARD、连续长段、开头预告、结尾复述）。
 // 5. 新增 emoji 适量提示（0 处 / 过量 / 单段堆砌 → WARN；来自 2026-12-16 kk 口径）。
+// 6. 新增：03-草稿/ 或 05-终稿/ 的稿子所在文章根目录的上一级若残留 dsh-image-gen/ → WARN（收尾清理提醒）。
 // 输出只有命中项/行号/计数，不含正文。退出码：有硬伤=1，否则=0。
 // 用法: node check.mjs <稿.md> [--facts <作者事实.md>] [--embedded] [--hash]
 import { readFileSync, existsSync } from 'node:fs';
@@ -196,8 +197,17 @@ if (factsPath) {
 const chars = text.replace(/\s/g, '').length;
 I(0, `非空白字符 ${chars}`);
 
+// ---- 10. 生图临时目录（收尾清理提醒）----
+if (['03-草稿', '05-终稿'].includes(dirname(abs).split(/[\\/]/).pop() || '')) {
+  const articleDir = dirname(dirname(abs));
+  const workspaceRoot = dirname(articleDir);
+  if (existsSync(join(workspaceRoot, 'dsh-image-gen'))) {
+    W(0, '根目录还有 dsh-image-gen/ 临时生图输出 → 先归档到 04-配图/，再删掉该目录');
+  }
+}
+
 // ---- 输出 ----
-console.log(`== check.mjs v3.1 ${embedded ? '[embedded]' : '[draft]'} ==`);
+console.log(`== check.mjs v3.2 ${embedded ? '[embedded]' : '[draft]'} ==`);
 console.log(`硬伤 ${hard.length} / 警告 ${warn.length} / 信息 ${info.length}`);
 hard.forEach(x => console.log('HARD ' + x));
 warn.forEach(x => console.log('WARN ' + x));
