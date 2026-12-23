@@ -107,62 +107,70 @@ export default function agentSwitcherExtension(pi: ExtensionAPI) {
   // ============================================================
   // Shortcut: Alt+A — open agent switcher
   // ============================================================
-  pi.registerShortcut(Key.alt("a"), {
-    description: t("switchCommand"),
-    handler: async (ctx) => {
-      if (!ctx.isIdle()) return;
-      await openAgentSwitcher(pi, stateManager, ctx);
-    },
-  });
-
-  // ============================================================
-  // Command: /agent <name> — switch or open selector
-  // ============================================================
-  pi.registerCommand("agent", {
-    description: t("switchCommand"),
-    getArgumentCompletions(prefix: string) {
-      const discovery = discoverAgents(process.cwd(), "both");
-      return discovery.agents
-        .filter((a) => a.name.startsWith(prefix))
-        .map((a) => ({ value: a.name, label: a.name, description: a.description }));
-    },
-    handler: async (args, ctx) => {
-      const agentName = args.trim();
-      if (!agentName) {
+  const registerLocalizedEntrypoints = () => {
+    pi.registerShortcut(Key.alt("a"), {
+      description: t("switchCommand"),
+      handler: async (ctx) => {
+        if (!ctx.isIdle()) return;
         await openAgentSwitcher(pi, stateManager, ctx);
-        return;
-      }
-      if (agentName === "reset" || agentName === "default") {
-        await resetToDefault(pi, stateManager, ctx);
-        return;
-      }
-      await performSwitch(pi, stateManager, agentName, ctx);
-    },
-  });
+      },
+    });
 
-  // ============================================================
-  // Command: /agents — list all available agents
-  // ============================================================
-  pi.registerCommand("agents", {
-    description: t("listCommand"),
-    handler: async (_args, ctx) => {
-      const discovery = discoverAgents(ctx.cwd, "both");
-      const currentAgent = stateManager.getCurrentAgent();
-      const lines = discovery.agents.map((a) => {
-        const marker = a.name === currentAgent ? "→ " : "  ";
-        const scopeTag = a.source === "project" ? t("projectTag") : "";
-        const modelTag = a.model ? ` (${a.model})` : "";
-        return `${marker}${a.name}: ${a.description}${modelTag}${scopeTag}`;
-      });
-      ctx.ui.notify(
-        t("currentAgents", {
-          agent: currentAgent || t("default"),
-          agents: lines.join("\n"),
-        }),
-        "info",
-      );
-    },
-  });
+    // ============================================================
+    // Command: /agent <name> — switch or open selector
+    // ============================================================
+    pi.registerCommand("agent", {
+      description: t("switchCommand"),
+      getArgumentCompletions(prefix: string) {
+        const discovery = discoverAgents(process.cwd(), "both");
+        return discovery.agents
+          .filter((a) => a.name.startsWith(prefix))
+          .map((a) => ({ value: a.name, label: a.name, description: a.description }));
+      },
+      handler: async (args, ctx) => {
+        const agentName = args.trim();
+        if (!agentName) {
+          await openAgentSwitcher(pi, stateManager, ctx);
+          return;
+        }
+        if (agentName === "reset" || agentName === "default") {
+          await resetToDefault(pi, stateManager, ctx);
+          return;
+        }
+        await performSwitch(pi, stateManager, agentName, ctx);
+      },
+    });
+
+    // ============================================================
+    // Command: /agents — list all available agents
+    // ============================================================
+    pi.registerCommand("agents", {
+      description: t("listCommand"),
+      handler: async (_args, ctx) => {
+        const discovery = discoverAgents(ctx.cwd, "both");
+        const currentAgent = stateManager.getCurrentAgent();
+        const lines = discovery.agents.map((a) => {
+          const marker = a.name === currentAgent ? "→ " : "  ";
+          const scopeTag = a.source === "project" ? t("projectTag") : "";
+          const modelTag = a.model ? ` (${a.model})` : "";
+          return `${marker}${a.name}: ${a.description}${modelTag}${scopeTag}`;
+        });
+        ctx.ui.notify(
+          t("currentAgents", {
+            agent: currentAgent || t("default"),
+            agents: lines.join("\n"),
+          }),
+          "info",
+        );
+      },
+    });
+  };
+
+  registerLocalizedEntrypoints();
+
+  // pi-i18n applies the configured locale on session_start, after extension
+  // factories run. Refresh the three static descriptions when that happens.
+  pi.events.on("pi-i18n/localeChanged", () => registerLocalizedEntrypoints());
 
 }
 

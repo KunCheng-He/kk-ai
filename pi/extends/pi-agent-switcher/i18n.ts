@@ -32,17 +32,29 @@ export function createTranslator(
   const bundles = [loadBundle("en"), loadBundle("fr")];
   const english = bundles[0]!.messages;
   let i18n: I18nApi | undefined;
+  let bundlesRegistered = false;
 
-  pi.events.emit("pi-i18n/requestApi", {
-    reply: (api: I18nApi) => {
-      i18n = api;
-    },
-  });
-
-  if (i18n) {
-    for (const bundle of bundles) pi.events.emit("pi-i18n/registerBundle", bundle);
+  function resolveApi(): I18nApi | undefined {
+    // Extensions load in package order, so pi-i18n may not exist yet when this
+    // factory runs. Retry until it answers instead of assuming load order.
+    if (!i18n) {
+      pi.events.emit("pi-i18n/requestApi", {
+        reply: (api: I18nApi) => {
+          i18n = api;
+        },
+      });
+    }
+    if (i18n && !bundlesRegistered) {
+      for (const bundle of bundles) pi.events.emit("pi-i18n/registerBundle", bundle);
+      bundlesRegistered = true;
+    }
+    return i18n;
   }
 
-  return (key, params) =>
-    i18n ? i18n.t(`${NAMESPACE}.${key}`, params) : format(english[key] ?? key, params);
+  return (key, params) => {
+    const api = resolveApi();
+    return api
+      ? api.t(`${NAMESPACE}.${key}`, params)
+      : format(english[key] ?? key, params);
+  };
 }
