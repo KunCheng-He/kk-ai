@@ -6,5 +6,19 @@
   "stages_done": [],
   "research": { "mode": null, "source_dir": null, "imported_at": null, "gaps": [] },
   "hypothesis": null,
+  "timeline": {
+    "work_started_at": "",
+    "outline_started_at": "",
+    "outline_confirmed_at": "",
+    "first_draft_at": "",
+    "final_draft_at": "",
+    "draft_pushed_at": ""
+  },
+  "outline_metrics": {
+    "decision_chars": 0,
+    "contract_chars": 0,
+    "subagent_minutes": 0,
+    "user_wait_seconds": 0
+  },
   "notes": ""
 }
