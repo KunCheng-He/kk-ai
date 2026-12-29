@@ -6,6 +6,8 @@
 
 用 `browser-skill` 调用浏览器后，不再使用的标签页与会话要**及时关闭**，释放电脑资源——不要留到收尾时统一清理。
 
+**沙箱模式下 BSK 服务未启动时：** 若 `bsk status` 报 daemon 未就绪或 `chmod ~/.bsk: Operation not permitted`，不要改用 `/tmp` 等临时 `BSK_HOME` 另起一套；向用户申请权限后在沙箱外执行家目录的 `bsk`（`~/.local/bin/bsk daemon start`，保持 `BSK_HOME` 未设置、统一使用 `~/.bsk`）启动服务，再用普通权限验证 `bsk status` 与 `bsk browsers` 正常。
+
 ## dsh-image-gen 生图
 
 **参数先对通道，再谈像素。** `generate_image` 的 `aspect_ratio` 只对 Google、xAI、订阅通道、ComfyUI 生效；智谱（zhipu）、OpenAI、Seedream、DashScope 一律用 `size` 直接写像素。给这些通道传 `aspect_ratio` 会被**静默忽略**，尺寸回落到通道默认值（智谱默认就是 1024×1024 方图），不会报错——只能靠核对返回值发现。
