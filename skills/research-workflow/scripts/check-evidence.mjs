@@ -3,7 +3,7 @@
  * check-evidence.mjs — 证据冻结门禁
  *
  * 用法:
- *   node check-evidence.mjs <证据文件...> [--json] [--quiet]
+ *   node check-evidence.mjs <证据文件...> [--legacy] [--json] [--quiet]
  *
  * 退出码: 0 全部通过 / 1 门禁未通过 / 2 用法或读取错误
  *
@@ -11,10 +11,12 @@
  */
 
 import fs from 'node:fs';
+import { hasSearchQuery, isRepositoryMetadataSearch } from './url-rules.mjs';
 
-const USAGE = `用法: node check-evidence.mjs <证据文件...> [--json] [--quiet]
+const USAGE = `用法: node check-evidence.mjs <证据文件...> [--legacy] [--json] [--quiet]
 
 检查每份证据文件的 YAML 头、冻结状态、条数一致性与证据字段完整性。
+旧格式文件必须显式传 --legacy；默认要求 schema: 2。
 退出码: 0 通过 / 1 不通过 / 2 用法错误`;
 
 const REQUIRED_FIELDS = ['claim', 'source_url', 'platform', 'retrieved_at', 'confidence'];
@@ -22,10 +24,11 @@ const ID_RE = /^[a-z][a-z0-9_]*-\d+$/;
 const CONFIDENCE = new Set(['high', 'medium', 'low']);
 function parseArgs(argv) {
   const files = [];
-  const flags = { json: false, quiet: false, help: false };
+  const flags = { json: false, quiet: false, help: false, legacy: false };
   for (const a of argv) {
     if (a === '--json') flags.json = true;
     else if (a === '--quiet') flags.quiet = true;
+    else if (a === '--legacy') flags.legacy = true;
     else if (a === '-h' || a === '--help') flags.help = true;
     else if (a.startsWith('--')) { /* 忽略未知参数，便于前向兼容 */ }
     else files.push(a);
@@ -149,6 +152,22 @@ function urlIsBareHomepage(rawUrl) {
   }
 }
 
+function normalizeSourceUrl(rawUrl) {
+  try {
+    const cleaned = String(rawUrl).trim().replace(/^['"]|['"]$/g, '');
+    const u = new URL(cleaned);
+    u.hash = '';
+    u.pathname = u.pathname.replace(/\/+$/, '') || '/';
+    return u.toString();
+  } catch {
+    return String(rawUrl).trim();
+  }
+}
+
+function isCommunityOrReview(evidenceType) {
+  return /^(?:community|review)(?:_|$)/.test(String(evidenceType || ''));
+}
+
 function inspectRecord(block) {
   const e = {};
   const field = (name) => {
@@ -164,10 +183,13 @@ function inspectRecord(block) {
   e.retrieved_at = field('retrieved_at');
   e.evidence_type = field('evidence_type');
   e.confidence = field('confidence');
+  e.key_claim = field('key_claim');
+  e.quote = field('quote');
+  e.verification = field('verification');
   return e;
 }
 
-function checkFile(file) {
+function checkFile(file, legacyMode = false) {
   const errors = [];
   const warnings = [];
   let text;
@@ -192,11 +214,23 @@ function checkFile(file) {
   const head = parseYaml(fm.raw);
   const run = typeof head.run === 'string' ? head.run : null;
   const status = typeof head.status === 'string' ? head.status : null;
+  const schemaVersion = head.schema === undefined || head.schema === null ? null : Number(head.schema);
+  const isV2 = schemaVersion === 2;
 
   if (!run) errors.push('文件头缺少 run');
   if (!status) errors.push('文件头缺少 status');
   else if (!['collecting', 'complete'].includes(status)) {
     errors.push(`status 取值非法: ${status}（只能是 collecting 或 complete）`);
+  }
+  if (status && status !== 'complete') {
+    errors.push(`证据尚未最终冻结: status=${status}（交付门禁只接受 complete）`);
+  }
+
+  if (schemaVersion === null && !legacyMode) {
+    errors.push('文件头缺少 schema: 2；旧文件必须显式使用 --legacy');
+  }
+  if (schemaVersion !== null && schemaVersion !== 2) {
+    errors.push(`schema 只支持 2；旧文件请省略 schema，实际: ${head.schema}`);
   }
 
   if (status === 'complete') {
@@ -235,17 +269,23 @@ function checkFile(file) {
 
   // 字段完整性
   let legacyUrlRecords = 0;
+  let keyClaimCount = 0;
+  const sourceUrls = new Set();
   records.forEach(({ id, block }) => {
     const rec = inspectRecord(block);
     if (rec.usedLegacyUrlKey) legacyUrlRecords += 1;
+    if (rec.source_url) sourceUrls.add(normalizeSourceUrl(rec.source_url));
     for (const f of REQUIRED_FIELDS) {
       if (!rec[f]) errors.push(`${id} 缺字段 ${f}`);
     }
     if (rec.source_url && !/^https?:\/\//i.test(rec.source_url)) {
       errors.push(`${id} 的 source_url 不是 http(s) URL: ${rec.source_url}`);
     }
-    if (rec.source_url && urlIsBareHomepage(rec.source_url) && rec.evidence_type === 'community') {
-      errors.push(`${id} 指向站点首页，社区证据必须是具体内容页: ${rec.source_url}`);
+    if (rec.source_url && hasSearchQuery(rec.source_url) && !isRepositoryMetadataSearch(rec.source_url, rec.evidence_type)) {
+      errors.push(`${id} 指向搜索页，搜索页不能作为证据: ${rec.source_url}`);
+    }
+    if (rec.source_url && urlIsBareHomepage(rec.source_url) && isCommunityOrReview(rec.evidence_type)) {
+      errors.push(`${id} 指向站点首页，社区/评测证据必须是具体内容页: ${rec.source_url}`);
     }
     if (rec.retrieved_at && !/^\d{4}-\d{2}-\d{2}$/.test(rec.retrieved_at)) {
       errors.push(`${id} 的 retrieved_at 应为 YYYY-MM-DD，实际: ${rec.retrieved_at}`);
@@ -255,6 +295,16 @@ function checkFile(file) {
       if (!level) errors.push(`${id} 的 confidence 非法: ${rec.confidence}`);
       else if (rec.confidence !== level[1]) {
         warnings.push(`${id} 的 confidence 带说明或复合等级（${rec.confidence.slice(0, 24)}…），规范值只有 high/medium/low`);
+      }
+    }
+    if (String(parseScalar(rec.key_claim ?? '')).toLowerCase() === 'true') {
+      keyClaimCount += 1;
+      const quote = String(parseScalar(rec.quote ?? '') ?? '').trim();
+      const verification = String(parseScalar(rec.verification ?? '') ?? '').toLowerCase();
+      if (!quote) errors.push(`${id} 是关键论断但缺 quote 原文或内容为空`);
+      if (!verification) errors.push(`${id} 是关键论断但缺 verification`);
+      else if (verification !== 'supported') {
+        errors.push(`${id} 是关键论断但 verification=${verification}（正式交付只接受 supported）`);
       }
     }
   });
@@ -282,6 +332,17 @@ function checkFile(file) {
     }
   }
 
+  const measuredSources = sourceUrls.size;
+  if (!Object.prototype.hasOwnProperty.call(head, 'sources')) {
+    if (isV2) errors.push(`schema: 2 文件缺少 sources（独立 URL 数）：实测 ${measuredSources}`);
+    else warnings.push(`旧文件缺少 sources（独立 URL 数）：实测 ${measuredSources}；迁移到 schema: 2 时必须补齐`);
+  } else if (Number(head.sources) !== measuredSources) {
+    errors.push(`sources 声明 ${head.sources}，按规范化 source_url 去重实测 ${measuredSources}`);
+  }
+  if (status === 'complete' && keyClaimCount === 0 && !isV2) {
+    warnings.push('没有 key_claim: true 记录：旧文件可兼容通过；迁移到 schema: 2 时必须标注并核验关键论断');
+  }
+
   // 空结果却无失败记录
   if (status === 'complete' && Array.isArray(head.failures) && head.failures.length === 0) {
     warnings.push('failures 为空：确认本次确实没有任何失败来源（登录墙/无结果/反爬）');
@@ -298,6 +359,9 @@ function checkFile(file) {
     errors,
     warnings,
     measured,
+    measuredSources,
+    keyClaimCount,
+    schema: schemaVersion,
     declared: declared || {},
     total: totalMeasured,
   };
@@ -341,15 +405,20 @@ function main() {
     process.exit(2);
   }
 
-  const results = files.map(checkFile);
-  const ok = results.every((r) => r.ok);
+  const results = files.map((file) => checkFile(file, flags.legacy));
+  const globalErrors = [];
+  if (results.some((r) => r.schema === 2) && results.reduce((sum, r) => sum + (r.keyClaimCount || 0), 0) === 0) {
+    globalErrors.push('schema: 2 调研合并后至少需要 1 条 key_claim: true 且已核验的关键论断');
+  }
+  const ok = results.every((r) => r.ok) && globalErrors.length === 0;
 
   if (flags.json) {
-    console.log(JSON.stringify({ ok, files: results }, null, 2));
+    console.log(JSON.stringify({ ok, errors: globalErrors, files: results }, null, 2));
   } else {
+    for (const e of globalErrors) console.log(`- 错误: ${e}`);
     for (const r of results) {
       const label = r.ok ? 'PASS' : 'FAIL';
-      const detail = r.ok ? `run=${r.run} status=${r.status} 条数=${r.total}` : `${r.errors.length} 个错误`;
+      const detail = r.ok ? `run=${r.run} status=${r.status} 条数=${r.total} 独立URL=${r.measuredSources}` : `${r.errors.length} 个错误`;
       console.log(`[${label}] ${r.file}  ${detail}`);
       if (!flags.quiet) {
         for (const e of r.errors) console.log(`  - 错误: ${e}`);
@@ -357,7 +426,7 @@ function main() {
         for (const w of summarizeWarnings(r.warnings)) console.log(`    · ${w}`);
       }
     }
-    console.log(ok ? '\n结论: 证据已冻结，可以派写作。' : '\n结论: 证据未通过门禁，不得派写作。');
+    console.log(ok ? '\n结论: 最终证据冻结门禁通过，可以进入交付终审。' : '\n结论: 证据未通过最终冻结门禁，不得作为正式交付。');
   }
 
   process.exit(ok ? 0 : 1);

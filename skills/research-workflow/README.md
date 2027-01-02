@@ -7,14 +7,20 @@
 ## 设计原则
 
 1. **方法层只写能力，不写实现。** 派发、续接、提问、取数这些动作以能力动词描述（见 `harness/_contract.md`），具体工具名只在 `harness/<平台>.md` 出现。
-2. **角色与流程分离。** 流程是"先采集、冻结、再写作"；角色是"我是谁、交什么"。前者在 `SKILL.md` 与 `references/`，后者在 `roles/`，由各平台自己实例化（agent 文件、子代理 prompt、子代理定义）。
-3. **门禁可执行。** "证据完整""引用可追溯"不靠自觉：`scripts/` 下两个零依赖脚本判定，退出码非 0 就不许进下一步。
+2. **流程按风险分级。** quick 是单执行轻量调研 + 高风险论断核验；standard/deep 使用结构化证据、交付时最终冻结与独立核查。角色只定义"我是谁、交什么"，不再把每次调研固定为采集→冻结→写作。
+3. **门禁可执行。** "证据完整""引用可追溯"不靠自觉：`scripts/` 下两个零依赖脚本判定；`collecting` 不得误判冻结，claim 数不得冒充独立来源数。
+
+## 默认使用
+
+- **quick**：只读 `SKILL.md` 的 quick 路径、`references/brief.md` 与 `references/gates.md`。不强制建立证据文件。
+- **standard/deep**：完整读取入口、`references/` 和所需角色；交付前跑门禁与 `node scripts/test-gates.mjs` 回归测试。
+- 版本依据：正式 0.2.0 的 quick 改造来自两轮同题对照与单规则消融；只证明 quick 的默认改造方向，不声称 strict 流程在所有高风险场景已最优。
 
 ## 目录
 
 ```
 research-workflow/
-├── SKILL.md                     # 入口：阶段总览 + 三条硬规则 + 文件索引（约 80 行）
+├── SKILL.md                     # 入口：风险档位 + quick/strict 路径 + 文件索引
 ├── references/
 │   ├── brief.md                 # 简报、范围档位、停止条件
 │   ├── tasks.md                 # 逻辑任务 T0–T5 与派发契约
@@ -25,7 +31,7 @@ research-workflow/
 │   └── templates/               # _skeleton + product / selection / local / learning / industry
 ├── roles/                       # browser-collector / report-writer / fact-checker
 ├── harness/                     # _contract + dsh / opencode / pi
-├── scripts/                     # check-evidence.mjs / check-report.mjs
+├── scripts/                     # 两个门禁 + 共享 url-rules + test-gates.mjs 回归测试
 └── examples/mini-run/           # 最小可运行示例（用于验证脚本与结构）
 ```
 
@@ -72,17 +78,22 @@ Node.js ≥ 18，无第三方包。
 # 证据冻结门禁：全部通过才退出 0
 node scripts/check-evidence.mjs <证据文件...>
 
+# 旧格式证据：显式兼容模式
+node scripts/check-evidence.mjs <证据文件...> --legacy
+
 # 报告终审：结构、引用、URL、日期、表格、图片
 node scripts/check-report.mjs <报告文件> [--evidence <证据文件...>] [--strict]
 ```
 
-两个脚本都有 `--json` 输出，便于接 CI。用 `examples/mini-run/` 可以先跑通：
+两个门禁脚本都有 `--json` 输出，便于接 CI。用 `examples/mini-run/` 可以先跑通：
 
 ```bash
 cd examples/mini-run
 node ../../scripts/check-evidence.mjs browser_results.md
 node ../../scripts/check-report.mjs report.md --evidence browser_results.md
 ```
+
+修改门禁后运行 `node scripts/test-gates.mjs`，覆盖最终冻结、独立 URL、关键论断和首页来源规则。
 
 ## 边界
 

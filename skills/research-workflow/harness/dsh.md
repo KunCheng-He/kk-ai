@@ -41,4 +41,4 @@ DSH **没有项目级 agent 文件**。角色只能通过两种方式落地：
 
 ## 一句话启动
 
-> 读 `research-workflow/SKILL.md`，按六阶段执行；派采集时让它先读 `roles/browser-collector.md`；证据冻结前不要派写作。
+> 读 `research-workflow/SKILL.md` 并按风险选档：quick 单执行轻量调研并核验高风险论断；standard/deep 使用结构化证据、交付时最终冻结，独立事实核查覆盖关键论断。

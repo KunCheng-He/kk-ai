@@ -1,4 +1,5 @@
 ---
+schema: 2
 run: mini-run
 status: complete
 frozen_at: 2026-11-25 21:40
@@ -6,6 +7,7 @@ counts:
   off: 2
   zhihu: 1
   v2ex: 1
+sources: 4
 failures:
   - 小红书：登录墙，本轮未登录搜索为空，已降级为站外检索并标注低置信度
 ---
@@ -24,6 +26,9 @@ failures:
   evidence_type: official
   engagement: null
   confidence: high
+  key_claim: true
+  quote: 提供免费版与每月 19 元的专业版
+  verification: supported
 
 - evidence_id: off-02
   claim: 1.4.0 版本新增端到端加密，正式版发布于 2026-11-20

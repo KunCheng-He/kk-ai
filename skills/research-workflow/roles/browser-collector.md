@@ -30,7 +30,7 @@ capabilities_optional: [resume, fetch_static]
 
 ## 产物
 
-1. 证据文件：YAML front-matter（`run` / `status` / `counts` / `failures`）加证据记录。
+1. 证据文件：YAML front-matter（`schema: 2` / `run` / `status` / `counts` / `sources` / `failures`）加证据记录；关键论断标 `key_claim: true`，附 `quote` 与 `verification`。
 2. 截图：写进指定资源目录，文件名表达内容；无法指定时写临时目录并返回绝对路径。
 3. 返回消息：只回契约字段，不回 DOM／快照／日志。
 

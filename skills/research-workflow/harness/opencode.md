@@ -64,4 +64,4 @@ permission:
 
 ## 一句话启动
 
-> 加载 `research-workflow`，按六阶段执行；派采集用 `browser-collector` 子 agent；证据冻结前不要派写作。
+> 加载 `research-workflow` 并按风险选档：quick 轻量调研并核验高风险论断；standard/deep 使用结构化证据、最终冻结与独立核查。

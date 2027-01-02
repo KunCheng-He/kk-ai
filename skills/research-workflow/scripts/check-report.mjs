@@ -12,6 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { hasSearchQuery, isRepositoryMetadataSearchUrl } from './url-rules.mjs';
 
 const USAGE = `用法: node check-report.mjs <报告.md> [--evidence <证据文件...>] [--strict] [--json]
 
@@ -62,9 +63,10 @@ function findHeading(lines, re) {
 function urlKind(raw) {
   try {
     const u = new URL(raw);
+    if (hasSearchQuery(raw) && isRepositoryMetadataSearchUrl(raw)) return 'content';
+    if (hasSearchQuery(raw)) return 'search';
     const barePath = u.pathname === '' || u.pathname === '/';
     if (!barePath) return 'content';
-    if (u.search && /[?&](q|query|search|wd|word|keyword)=/i.test(u.search)) return 'search';
     return 'homepage';
   } catch {
     return 'content';
@@ -238,9 +240,10 @@ function check(reportPath, evidencePaths, strict) {
   const urlChecked = { total: 0, bare: 0 };
   const bareUrls = new Map();
   const communityBare = new Set();
+  const searchUrls = new Set();
   for (const line of appendixLines) {
     const h = line.match(/^###\s+(.+?)\s*$/);
-    if (h) communityGroup = /社区|讨论|评价/.test(h[1]);
+    if (h) communityGroup = /社区|讨论|评价|评测/.test(h[1]);
     if (!/^\s*[-*]\s+/.test(line)) continue;
     const urls = [...line.matchAll(URL_RE)].map((m) => m[0]);
     if (!urls.length) continue;
@@ -250,20 +253,25 @@ function check(reportPath, evidencePaths, strict) {
       if (kind === 'content') continue;
       urlChecked.bare += 1;
       bareUrls.set(`${kind}|${url}`, (bareUrls.get(`${kind}|${url}`) || 0) + 1);
+      if (kind === 'search') searchUrls.add(url);
       if (communityGroup) communityBare.add(`${kind}|${url}`);
     }
     if (communityGroup && !DATE_RE.test(line) && !DATE_MISSING_RE.test(line)) {
       warnings.push(`社区条目缺发布时间且未写「发布时间未获取」: ${line.trim().slice(0, 60)}`);
     }
   }
+  for (const url of searchUrls) {
+    errors.push(`附录条目指向搜索页，搜索页不能作为证据: ${url}`);
+  }
   for (const key of communityBare) {
     const [kind, url] = key.split('|');
+    if (kind === 'search') continue;
     const label = kind === 'search' ? '搜索页' : '站点首页';
     errors.push(`附录条目指向${label}，社区证据必须是具体内容页: ${url}`);
   }
   for (const [key, count] of bareUrls) {
     const [kind, url] = key.split('|');
-    if (communityBare.has(key)) continue;
+    if (kind === 'search' || communityBare.has(key)) continue;
     const label = kind === 'search' ? '搜索页' : '站点首页';
     warnings.push(
       `附录条目指向${label}: ${url}${count > 1 ? `（${count} 次）` : ''}（官方首页可接受，但确保结论确实来自该页）`
@@ -280,14 +288,14 @@ function check(reportPath, evidencePaths, strict) {
     if (/^\|(?:\s*:?-{2,}:?\s*\|)+\s*$/.test(raw)) return;
     const cells = raw.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
     tableRows += 1;
-    if (cells.length > 5) {
+    if (cells.length > 8) {
       tableViolations += 1;
-      warnings.push(`第 ${i + 1} 行表格有 ${cells.length} 列（上限 5）`);
+      warnings.push(`第 ${i + 1} 行表格有 ${cells.length} 列（可读性提示：超过 8 列）`);
     }
     for (const c of cells) {
-      if (c.length > 25) {
+      if (c.length > 120) {
         tableViolations += 1;
-        warnings.push(`第 ${i + 1} 行单元格 ${c.length} 字（上限 25）: ${c.slice(0, 30)}`);
+        warnings.push(`第 ${i + 1} 行单元格 ${c.length} 字（可读性提示：超过 120 字）: ${c.slice(0, 30)}`);
         break;
       }
     }
@@ -310,7 +318,6 @@ function check(reportPath, evidencePaths, strict) {
       if (!fs.existsSync(abs)) errors.push(`图片不存在: ${target}（解析为 ${abs}）`);
     }
   }
-  if (imageCount > 3) warnings.push(`正文配图 ${imageCount} 张（上限 3）`);
   info.images = imageCount;
 
   // 8. 证据文件交叉核对
@@ -371,8 +378,8 @@ function summarizeWarnings(list) {
   }
   const out = [];
   const tails = {
-    'cell-too-long': '单元格超过 25 字',
-    'table-too-many-cols': '表格超过 5 列',
+    'cell-too-long': '可读性提示：单元格超过 120 字',
+    'table-too-many-cols': '可读性提示：表格超过 8 列',
     'legacy-bracket': '旧式 [id] 引用',
     'legacy-paren': '旧式（）引用',
     'missing-date': '社区条目缺发布时间',
@@ -417,7 +424,7 @@ function main() {
     for (const w of summarizeWarnings(result.warnings)) console.log(`    · ${w}`);
     console.log(
       result.ok
-        ? `\n结论: 脚本门禁通过（${result.warnings.length} 条警告）。仍需人工事实抽查 5 条。`
+        ? `\n结论: 脚本门禁通过（${result.warnings.length} 条警告）。仍需按风险档位核查关键论断：quick 5–8 条高风险，standard/deep 覆盖全部关键论断。`
         : `\n结论: 脚本门禁未通过（${result.errors.length} 个错误，${result.warnings.length} 条警告）。`
     );
   }
