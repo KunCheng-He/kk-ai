@@ -96,7 +96,6 @@ kk-ai/
 | 内容创作 / 知识管理（Obsidian、kk-brain） | `kk-obsidian` | 通用 `skills/` |
 | 需要调研、竞品分析、选型对比 | `research-workflow` | 通用 `skills/` |
 | 需要图表（流程图、时序图、架构图） | `mermaid` | 通用 `skills/` |
-| 需要配图、海报提示词 | `image-prompt` | 通用 `skills/` |
 | 「我AI了」公众号写作与复盘 | `woaile-gzh-write`、`woaile-gzh-review` | 通用 `skills/` |
 | 想把某段流程固化成技能 | `skillify` | 通用 `skills/` |
 | 需要设计 agent 工作流 | `workflow-designer` | 通用 `skills/` |
